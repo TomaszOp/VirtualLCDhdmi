@@ -274,4 +274,3 @@ kopii ustawień; `wizardApply()` stosuje je i opcjonalnie zapisuje.
 |---|---|
 | `platformio.ini` | płytka, rdzeń arduino-pico, `f_cpu = 150 MHz` (wymóg biblioteki), LittleFS 64 KB, zależność biblioteki, skrypt pioasm |
 | `tools/pioasm.py` | skrypt przed kompilacją: generuje `*.pio.h` z `*.pio`, gdy się zmienił |
-| `doc/projektHdmi.md` | notatki projektowe i plan |
