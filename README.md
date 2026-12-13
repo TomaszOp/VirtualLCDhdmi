@@ -10,8 +10,8 @@ LCD SPI screen to HDMI display
     <td width="50%"><a href="doc/img/tv_web.jpg"><img src="doc/img/tv_web.jpg" alt="yoRadio running on ESP32, shown on a TV"></a></td>
   </tr>
   <tr>
-    <td><sub>ESP32 → RP2350 (Feather) → HSTX DVI adapter → HDMI<br>ESP32 → RP2350 (Feather) → adapter HSTX DVI → HDMI</sub></td>
-    <td><sub><b>yoRadio</b> (internet radio on ESP32, unchanged firmware) on a TV<br><b>yoRadio</b> (radio internetowe na ESP32, oprogramowanie bez zmian) na telewizorze</sub></td>
+    <td><sub>ESP32 → RP2350 (Feather) → HSTX DVI adapter → HDMI/sub</td>
+    <td><sub><b>yoRadio</b> (internet radio on ESP32, unchanged firmware) on a TV<br></sub></td>
   </tr>
 </table>
 
