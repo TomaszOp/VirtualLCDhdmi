@@ -1,4 +1,6 @@
-# Virtual Lcd HDMI – RP2350
+# Virtual Lcd RP2350 HDMI
+
+LCD SPI screen to HDMI display
 
 ![Any microcontroller → RP2350 → HDMI → TV](doc/img/diagram.svg)
 
@@ -219,8 +221,6 @@ doc/projektHdmi.md         design notes (Polish)
 Key points: the HDMI object is created before SPI capture (the library claims DMA channels 0–2);
 the HDMI line interrupt runs on core 0, the SPI decoder alone on core 1; hot paths run from RAM.
 
-A detailed description of every source file, class and function: **[doc/src.md](doc/src.md)**.
-
 Not yet implemented: backlight brightness applied to the HDMI image, round mask for GC9A01, ILI9488.
 
 ### License
@@ -428,8 +428,6 @@ doc/projektHdmi.md         notatki projektowe
 
 Najważniejsze: obiekt HDMI powstaje przed przechwytywaniem SPI (biblioteka zajmuje kanały DMA 0–2);
 przerwanie linii HDMI działa na rdzeniu 0, dekoder SPI sam na rdzeniu 1; gorące ścieżki w RAM.
-
-Dokładny opis każdego pliku źródłowego, klas i funkcji: **[doc/src.md](doc/src.md#polski)**.
 
 Jeszcze nie ma: jasności podświetlenia na obrazie HDMI, okrągłej maski dla GC9A01, ILI9488.
 
