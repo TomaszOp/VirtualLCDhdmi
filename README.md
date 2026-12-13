@@ -1,4 +1,6 @@
-# VirtualLcd HDMI – RP2350
+# Virtual Lcd RP2350 HDMI
+
+LCD SPI screen to HDMI display
 
 ![Any microcontroller → RP2350 → HDMI → TV](doc/img/diagram.svg)
 
