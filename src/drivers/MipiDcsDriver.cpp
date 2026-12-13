@@ -129,16 +129,21 @@ void __not_in_flash_func(MipiDcsDriver::writePixels)(const uint8_t* bytes, size_
     // co staly krok: +-1 (bez zamiany osi) albo +-szerokosc (MV, np. rotacja 1 i 3 w bibliotekach).
     const uint16_t W = panel_.width, H = panel_.height;
     const bool inside = mv_ ? (colEnd_ < H && rowEnd_ < W) : (colEnd_ < W && rowEnd_ < H);
-    if (bytesPerPixel_ == 2 && inside) {
-        if (pixelBytes_ == 1 && len > 0) {  // dokoncz piksel zaczety w poprzedniej porcji
-            putPixel((pixelBuf_[0] << 8) | bytes[0]);
+    // EN: the fast path also handles 18-bit colour (3 bytes per pixel, e.g. ILI9488) - same loop, other conversion.
+    // PL: szybka sciezka obsluguje tez kolor 18 bit (3 bajty na piksel, np. ILI9488) - ta sama petla, inna konwersja.
+    const size_t bpp = bytesPerPixel_;
+    if ((bpp == 2 || bpp == 3) && inside) {
+        while (pixelBytes_ != 0 && i < len) {  // dokoncz piksel zaczety w poprzedniej porcji
+            pixelBuf_[pixelBytes_++] = bytes[i++];
+            if (pixelBytes_ < bpp) continue;
             pixelBytes_ = 0;
-            i = 1;
+            putPixel(bpp == 2 ? (uint16_t)((pixelBuf_[0] << 8) | pixelBuf_[1])
+                              : (uint16_t)(((pixelBuf_[0] & 0xF8) << 8) | ((pixelBuf_[1] & 0xFC) << 3) | (pixelBuf_[2] >> 3)));
         }
         const int step = mv_ ? (mirrorY_ ? -(int)W : (int)W) : (mirrorX_ ? -1 : 1);
-        while (len - i >= 2) {
+        while (len - i >= bpp) {
             if (col_ > colEnd_ || row_ > rowEnd_) break;
-            size_t run = (len - i) / 2;
+            size_t run = (len - i) / bpp;
             size_t left = colEnd_ - col_ + 1;
             if (run > left) run = left;
             uint16_t mx = mv_ ? row_ : col_, my = mv_ ? col_ : row_;
@@ -146,7 +151,12 @@ void __not_in_flash_func(MipiDcsDriver::writePixels)(const uint8_t* bytes, size_
             if (mirrorY_) my = H - 1 - my;
             uint16_t* dst = fb_->row(my) + mx;
             const uint8_t* b = bytes + i;
-            if (swapRB_) {
+            if (bpp == 3) {
+                for (size_t k = 0; k < run; k++, b += 3, dst += step) {
+                    uint16_t c = ((b[0] & 0xF8) << 8) | ((b[1] & 0xFC) << 3) | (b[2] >> 3);
+                    *dst = swapRB_ ? (uint16_t)((c >> 11) | (c & 0x07E0) | (c << 11)) : c;
+                }
+            } else if (swapRB_) {
                 for (size_t k = 0; k < run; k++, b += 2, dst += step) {
                     uint16_t c = (b[0] << 8) | b[1];
                     *dst = (c >> 11) | (c & 0x07E0) | (c << 11);
@@ -154,7 +164,7 @@ void __not_in_flash_func(MipiDcsDriver::writePixels)(const uint8_t* bytes, size_
             } else {
                 for (size_t k = 0; k < run; k++, b += 2, dst += step) *dst = (b[0] << 8) | b[1];
             }
-            i += run * 2;
+            i += run * bpp;
             col_ += run;
             if (col_ > colEnd_) {
                 col_ = colStart_;
@@ -209,12 +219,21 @@ void MipiDcsDriver::testFillRect(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
     send(CMD_CASET, ca, 4);
     send(CMD_RASET, ra, 4);
     command(CMD_RAMWR);
-    uint8_t line[64];
-    for (size_t i = 0; i < sizeof(line); i += 2) {
-        line[i] = color >> 8;
-        line[i + 1] = color;
+    // 16 bit: RGB565 big-endian; 18 bit (COLMOD 0x66): R, G, B bytes with 6 significant bits.
+    // 16 bit: RGB565 big-endian; 18 bit (COLMOD 0x66): bajty R, G, B z 6 znaczacymi bitami.
+    const size_t bpp = bytesPerPixel_;
+    uint8_t line[60];  // wielokrotnosc 2 i 3 / multiple of 2 and 3
+    for (size_t i = 0; i < sizeof(line); i += bpp) {
+        if (bpp == 2) {
+            line[i] = color >> 8;
+            line[i + 1] = color;
+        } else {
+            line[i] = (color >> 8) & 0xF8;
+            line[i + 1] = (color >> 3) & 0xFC;
+            line[i + 2] = color << 3;
+        }
     }
-    size_t total = (size_t)w * h * 2;
+    size_t total = (size_t)w * h * bpp;
     while (total) {
         size_t n = total < sizeof(line) ? total : sizeof(line);
         data(line, n);

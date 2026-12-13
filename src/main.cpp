@@ -85,6 +85,8 @@ void setup() {
     HdmiOutput::setRotation(s_lcdSettings.rotation);
     HdmiOutput::setScale(s_lcdSettings.scale);
     HdmiOutput::setBorder(s_hdmiSettings.border);
+    HdmiOutput::setAspect(s_hdmiSettings.aspect);
+    HdmiOutput::setZoom(s_hdmiSettings.zoom);
     // Ekran startowy z ustawieniami - do pierwszych danych SPI.
     SerialConsole::buildSplash(s_lcdSettings, s_hdmiSettings, saved);
     HdmiOutput::setWaiting(true);
@@ -94,8 +96,16 @@ void setup() {
     else
         Serial.println("[main] HDMI nie wystartowalo");
 
-    // W czasie testow (petla, demo) rdzen 0 jest zajety nadawaniem - konsola wypisuje wtedy log na biezaco.
-    SpiLcdMaster::setIdleHook([](void*) { s_console.poll(); }, nullptr);
+    // During tests (loopback, demo) core 0 is busy sending - keep the console and HDMI updated meanwhile
+    // (HdmiOutput::poll ends the boot screen and follows the controller change made by the test).
+    // W czasie testow (petla, demo) rdzen 0 jest zajety nadawaniem - konsola i HDMI dzialaja dalej
+    // (HdmiOutput::poll zdejmuje ekran startowy i nadaza za zmiana sterownika zrobiona przez test).
+    SpiLcdMaster::setIdleHook(
+        [](void*) {
+            HdmiOutput::poll();
+            s_console.poll();
+        },
+        nullptr);
     SerialConsole::printConfig(s_lcdSettings, s_hdmiSettings);
     s_console.begin(s_lcd, s_lcdSettings, s_hdmiSettings);
     s_core0Ready = true;

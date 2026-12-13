@@ -27,6 +27,8 @@ const char* kHelp =
     "  rot 0|90|180|270            obrot obrazu na HDMI\n"
     "  scale 0..4                  0 = dopasuj do ekranu\n"
     "  border RRGGBB               kolor ramki, np. border 202020\n"
+    "  zoom on|off                 powiekszenie 1,33 w obu osiach (np. 480x320 -> 640x426)\n"
+    "  aspect on|off               korekta proporcji 16:9 (sciska obraz w poziomie do 3/4)\n"
     "  backlight on|off            on = uwzglednij pin LED, off = zawsze 100 %\n"
     "  mode 640|720                tryb HDMI (po save i restarcie)\n"
     "  save                        zapis ustawien do flasha\n"
@@ -104,6 +106,8 @@ void SerialConsole::printConfig(const LcdSettings& lcd, const HdmiSettings& hdmi
         Serial.println("  Skala         : dopasuj do ekranu");
     Serial.printf("  Podswietlenie : %s\n", lcd.ignoreBacklight ? "pomijane (zawsze 100 %)" : "z pinu LED");
     Serial.printf("  HDMI          : %ux480\n", hdmi.mode);
+    Serial.printf("  Powiekszenie  : %s\n", hdmi.zoom ? "1,33 (obie osie)" : "wyl.");
+    Serial.printf("  Korekta 16:9  : %s\n", hdmi.aspect ? "wl. (poziom x3/4)" : "wyl.");
     Serial.printf("  Ramka         : %06lX\n", (unsigned long)rgb565to888(hdmi.border));
     Serial.println("--------------------");
 }
@@ -120,7 +124,9 @@ void SerialConsole::buildSplash(const LcdSettings& lcd, const HdmiSettings& hdmi
     else
         snprintf(buf, sizeof(buf), "OBROT: %u   SKALA: DOPASUJ", lcd.rotation);
     HdmiOutput::splashText(4, buf, 0x07FF);
-    snprintf(buf, sizeof(buf), "HDMI: %uX480   LED: %s", hdmi.mode, lcd.ignoreBacklight ? "POMIJANY" : "MIERZONY");
+    snprintf(buf, sizeof(buf), "HDMI: %uX480%s%s   LED: %s", hdmi.mode, hdmi.zoom ? " X1.33" : "",
+             hdmi.aspect ? " 16:9" : "",
+             lcd.ignoreBacklight ? "POMIJANY" : "MIERZONY");
     HdmiOutput::splashText(5, buf, 0x07FF);
     HdmiOutput::splashText(7, "CZEKAM NA SYGNAL", 0xFFE0, 2, true);
     HdmiOutput::splashText(10, "MOSI-A0 DC-A1 SCK-A2 CS-A3 RST-D24 LED-D25", 0x8410, 1, true);
@@ -139,13 +145,13 @@ void SerialConsole::wizardStart() {
 void SerialConsole::wizardAsk() {
     switch (wiz_) {
         case WizDriver:
-            Serial.println("\n[1/7] Sterownik LCD:");
+            Serial.println("\n[1/9] Sterownik LCD:");
             for (size_t i = 0; i < VirtualLcd::driverCount(); i++)
                 Serial.printf("  %u) %s%s\n", (unsigned)(i + 1), VirtualLcd::driverName(i),
                               (int)i == wizDriver_ ? "  <- teraz" : "");
             break;
         case WizRes: {
-            Serial.printf("\n[2/7] Rozdzielczosc %s:\n", VirtualLcd::driverName(wizDriver_));
+            Serial.printf("\n[2/9] Rozdzielczosc %s:\n", VirtualLcd::driverName(wizDriver_));
             const PanelSize* cur = VirtualLcd::findPanel(wizLcd_.driver, wizLcd_.resolution);
             for (size_t i = 0; i < VirtualLcd::panelCount(wizDriver_); i++) {
                 const PanelSize& p = VirtualLcd::panel(wizDriver_, i);
@@ -155,29 +161,39 @@ void SerialConsole::wizardAsk() {
             break;
         }
         case WizRot:
-            Serial.println("\n[3/7] Obrot obrazu na HDMI:");
+            Serial.println("\n[3/9] Obrot obrazu na HDMI:");
             for (size_t i = 0; i < 4; i++)
                 Serial.printf("  %u) %u%s\n", (unsigned)(i + 1), kRotations[i],
                               kRotations[i] == wizLcd_.rotation ? "  <- teraz" : "");
             break;
         case WizScale:
-            Serial.println("\n[4/7] Skala (za duza zostanie zmniejszona do mieszczacej sie):");
+            Serial.println("\n[4/9] Skala (za duza zostanie zmniejszona do mieszczacej sie):");
             Serial.printf("  1) dopasuj do ekranu%s\n", wizLcd_.scale == 0 ? "  <- teraz" : "");
             for (unsigned i = 1; i <= 4; i++)
                 Serial.printf("  %u) %ux%s\n", i + 1, i, wizLcd_.scale == i ? "  <- teraz" : "");
             break;
         case WizBacklight:
-            Serial.println("\n[5/7] Podswietlenie (pin LED wyswietlacza):");
+            Serial.println("\n[5/9] Podswietlenie (pin LED wyswietlacza):");
             Serial.printf("  1) pomijaj - zawsze 100 %%%s\n", wizLcd_.ignoreBacklight ? "  <- teraz" : "");
             Serial.printf("  2) mierz pin LED%s\n", !wizLcd_.ignoreBacklight ? "  <- teraz" : "");
             break;
         case WizMode:
-            Serial.println("\n[6/7] Tryb HDMI (zmiana dziala po restarcie):");
+            Serial.println("\n[6/9] Tryb HDMI (zmiana dziala po restarcie):");
             Serial.printf("  1) 640x480%s\n", wizHdmi_.mode != 720 ? "  <- teraz" : "");
             Serial.printf("  2) 720x480%s\n", wizHdmi_.mode == 720 ? "  <- teraz" : "");
             break;
+        case WizZoom:
+            Serial.println("\n[7/9] Powiekszenie 1,33 w obu osiach (np. 480x320 -> 640x426):");
+            Serial.printf("  1) bez powiekszenia%s\n", !wizHdmi_.zoom ? "  <- teraz" : "");
+            Serial.printf("  2) powiekszenie x1,33%s\n", wizHdmi_.zoom ? "  <- teraz" : "");
+            break;
+        case WizAspect:
+            Serial.println("\n[8/9] Korekta proporcji 16:9 (monitor rozciaga 4:3 do 16:9, kola wychodza jako elipsy):");
+            Serial.printf("  1) bez korekty%s\n", !wizHdmi_.aspect ? "  <- teraz" : "");
+            Serial.printf("  2) korekta - obraz scisniety w poziomie do 3/4%s\n", wizHdmi_.aspect ? "  <- teraz" : "");
+            break;
         case WizBorder:
-            Serial.println("\n[7/7] Kolor ramki wokol obrazu (albo wpisz RRGGBB, np. 102030):");
+            Serial.println("\n[9/9] Kolor ramki wokol obrazu (albo wpisz RRGGBB, np. 102030):");
             for (size_t i = 0; i < sizeof(kBorders) / sizeof(kBorders[0]); i++)
                 Serial.printf("  %u) %s%s\n", (unsigned)(i + 1), kBorders[i].name,
                               kBorders[i].color == wizHdmi_.border ? "  <- teraz" : "");
@@ -253,6 +269,22 @@ void SerialConsole::wizardInput(const char* in) {
                 if (!(n = parseChoice(in, 2))) break;
                 wizHdmi_.mode = n == 2 ? 720 : 640;
             }
+            wiz_ = WizZoom;
+            wizardAsk();
+            return;
+        case WizZoom:
+            if (!keep) {
+                if (!(n = parseChoice(in, 2))) break;
+                wizHdmi_.zoom = n == 2;
+            }
+            wiz_ = WizAspect;
+            wizardAsk();
+            return;
+        case WizAspect:
+            if (!keep) {
+                if (!(n = parseChoice(in, 2))) break;
+                wizHdmi_.aspect = n == 2;
+            }
             wiz_ = WizBorder;
             wizardAsk();
             return;
@@ -294,9 +326,12 @@ void SerialConsole::wizardApply(bool save) {
     HdmiOutput::setRotation(lcdSet_->rotation);
     HdmiOutput::setScale(lcdSet_->scale);
     HdmiOutput::setBorder(hdmiSet_->border);
+    HdmiOutput::setAspect(hdmiSet_->aspect);
+    HdmiOutput::setZoom(hdmiSet_->zoom);
     HdmiOutput::poll();
     lcd_->setBacklightIgnored(lcdSet_->ignoreBacklight);
-    Serial.printf("Zastosowano, skala na ekranie: %u.\n", HdmiOutput::activeScale());
+    Serial.printf("Zastosowano, skala na ekranie: %u%s.\n", HdmiOutput::activeScale(),
+                  hdmiSet_->zoom && !HdmiOutput::activeZoom() ? " (x1,33 sie nie miesci - pominiete)" : "");
     if (HdmiOutput::waiting()) buildSplash(*lcdSet_, *hdmiSet_, true);
     if (save) Serial.println(Settings::saveLcd(*lcdSet_) && Settings::saveHdmi(*hdmiSet_) ? "Zapisano." : "Blad zapisu!");
     if (modeChanged) Serial.println(save ? "Nowy tryb HDMI po restarcie (\"reboot\")." : "Tryb HDMI zmienia sie tylko po zapisie i restarcie.");
@@ -375,6 +410,19 @@ void SerialConsole::execute(char* line) {
         hdmiSet_->border = rgb888to565(strtoul(argv[1], nullptr, 16));
         HdmiOutput::setBorder(hdmiSet_->border);
         Serial.println("OK");
+    } else if (!strcasecmp(cmd, "aspect") && argc >= 2) {
+        hdmiSet_->aspect = !strcasecmp(argv[1], "on");
+        HdmiOutput::setAspect(hdmiSet_->aspect);
+        HdmiOutput::poll();
+        Serial.printf("OK, korekta 16:9 %s, skala na ekranie: %u\n", hdmiSet_->aspect ? "wl." : "wyl.",
+                      HdmiOutput::activeScale());
+    } else if (!strcasecmp(cmd, "zoom") && argc >= 2) {
+        hdmiSet_->zoom = !strcasecmp(argv[1], "on");
+        HdmiOutput::setZoom(hdmiSet_->zoom);
+        HdmiOutput::poll();
+        Serial.printf("OK, powiekszenie 1,33 %s, skala na ekranie: %u%s\n", hdmiSet_->zoom ? "wl." : "wyl.",
+                      HdmiOutput::activeScale(),
+                      hdmiSet_->zoom && !HdmiOutput::activeZoom() ? " (x1,33 sie nie miesci - pominiete, sprobuj rot 90)" : "");
     } else if (!strcasecmp(cmd, "backlight") && argc >= 2) {
         lcdSet_->ignoreBacklight = strcasecmp(argv[1], "on") != 0;
         lcd_->setBacklightIgnored(lcdSet_->ignoreBacklight);

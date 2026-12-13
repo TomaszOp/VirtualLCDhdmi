@@ -56,6 +56,9 @@ struct LcdProfile {
     uint16_t height;
     uint8_t madctlRot0;  // MADCTL dla rotacji 0 (jak w bibliotece Adafruit)
     uint8_t madctlRot1;  // MADCTL dla rotacji 1 (pozioma, obrot w prawo)
+    // Bytes per pixel sent by the library: 2 (RGB565) or 3 (18 bit, e.g. ILI9488 over SPI).
+    // Bajty na piksel wysylane przez biblioteke: 2 (RGB565) albo 3 (18 bit, np. ILI9488 po SPI).
+    uint8_t bytesPerPixel = 2;
 
     // Profile by controller name, nullptr = none.
     // Profil wg nazwy sterownika, nullptr = brak.
@@ -156,6 +159,22 @@ public:
     // Bytes sent since open().
     // Bajty wyslane od open().
     uint32_t bytesSent() const { return bytesSent_; }
+    // Bytes per pixel of the current profile (set by init()).
+    // Bajty na piksel biezacego profilu (ustawiane przez init()).
+    uint8_t bytesPerPixel() const { return bpp_; }
+    // Encodes an RGB565 colour as 2 bytes (big-endian) or 3 bytes (18 bit: R, G, B); returns bpp.
+    // Koduje kolor RGB565 jako 2 bajty (big-endian) albo 3 bajty (18 bit: R, G, B); zwraca bpp.
+    static size_t encode(uint8_t* dst, uint16_t color, uint8_t bpp) {
+        if (bpp == 3) {
+            dst[0] = (color >> 8) & 0xF8;
+            dst[1] = (color >> 3) & 0xFC;
+            dst[2] = color << 3;
+            return 3;
+        }
+        dst[0] = color >> 8;
+        dst[1] = color;
+        return 2;
+    }
 
 private:
     // Pins in use.
@@ -179,4 +198,7 @@ private:
     // Window offset.
     // Przesuniecie okna.
     uint16_t originX_ = 0, originY_ = 0;
+    // Bytes per pixel (2 or 3).
+    // Bajty na piksel (2 albo 3).
+    uint8_t bpp_ = 2;
 };

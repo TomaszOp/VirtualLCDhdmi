@@ -34,6 +34,14 @@ public:
     // Border colour.
     // Kolor ramki.
     static void setBorder(uint16_t rgb565);
+    // Aspect correction 1.33: squeezes the image horizontally to 3/4 for monitors that stretch 4:3 to 16:9.
+    // Korekta proporcji 1,33: sciska obraz w poziomie do 3/4 dla monitorow rozciagajacych 4:3 do 16:9.
+    static void setAspect(bool on);
+    // Zoom 1.33: enlarges the image 4/3 in both axes (e.g. 480x320 -> 640x426), nearest neighbour.
+    // Separate from the aspect correction; both can be on (then x = scale, y = scale * 4/3).
+    // Powiekszenie 1,33: powieksza obraz 4/3 w obu osiach (np. 480x320 -> 640x426), najblizszy sasiad.
+    // Niezalezne od korekty proporcji; mozna wlaczyc oba (wtedy x = skala, y = skala * 4/3).
+    static void setZoom(bool on);
 
     // Clears the boot screen bitmap.
     // Czysci bitmape ekranu startowego.
@@ -68,6 +76,9 @@ public:
     // Scale actually used (0 = no image).
     // Faktycznie uzyta skala (0 = brak obrazu).
     static uint8_t activeScale();  // skala faktycznie uzyta (po "dopasuj")
+    // Is zoom 1.33 actually applied (it is skipped when the image would not fit)?
+    // Czy powiekszenie 1,33 jest faktycznie uzyte (pomijane, gdy obraz by sie nie zmiescil)?
+    static bool activeZoom();
     // Longest line callback time since the last call, in us.
     // Najdluzszy czas funkcji linii od ostatniego wywolania, w us.
     // Czas funkcji linii (us): najdluzszy od ostatniego odczytu - pomiar obciazenia rdzenia 0.

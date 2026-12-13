@@ -89,16 +89,16 @@ bool LoopbackTester::runProfile(const LcdProfile& p, const PanelSize& panel, uin
     master_.window(0, 0, pw - 1, ph - 1);
     master_.command(0x2C);
     uint8_t* buf = master_.txBuf();
-    const size_t pixelsPerChunk = SpiLcdMaster::kTxBufSize / 2;
+    const uint8_t bpp = master_.bytesPerPixel();  // 2 albo 3 (ILI9488) / 2 or 3 (ILI9488)
+    const size_t pixelsPerChunk = SpiLcdMaster::kTxBufSize / bpp;
     size_t total = (size_t)pw * ph, sent = 0;
     while (sent < total) {
         size_t n = total - sent < pixelsPerChunk ? total - sent : pixelsPerChunk;
         for (size_t i = 0; i < n; i++) {
             uint16_t c = patternColor((sent + i) % pw, (sent + i) / pw);
-            buf[i * 2] = c >> 8;
-            buf[i * 2 + 1] = c;
+            SpiLcdMaster::encode(buf + i * bpp, c, bpp);
         }
-        master_.data(buf, n * 2);
+        master_.data(buf, n * bpp);
         sent += n;
     }
     master_.select(false);

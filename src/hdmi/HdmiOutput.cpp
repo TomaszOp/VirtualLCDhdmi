@@ -4,6 +4,7 @@
 
 #include "HdmiOutput.h"
 
+#include <Arduino.h>
 #include <Adafruit_dvhstx.h>
 #include <hardware/structs/systick.h>
 
@@ -30,6 +31,27 @@ struct Geometry {
     uint16_t xorMask;        // 0xFFFF przy inwersji
     uint16_t border;
     uint32_t gen;            // numer przeliczenia - uniewaznia pamiec linii
+    // Non-integer horizontal factor (aspect correction and/or zoom 1.33): line drawn with the 16.16 step.
+    // Niecalkowity wspolczynnik w poziomie (korekta proporcji i/lub powiekszenie 1,33): linia krokiem 16.16.
+    bool xFrac;
+    // Non-integer vertical factor (zoom 1.33): source row from the 16.16 step, not line / scale.
+    // Niecalkowity wspolczynnik w pionie (powiekszenie 1,33): wiersz zrodla krokiem 16.16, nie linia / skala.
+    bool yFrac;
+    // Output lines repeat source rows (vertical factor > 1) - the line cache is used.
+    // Linie wyjscia powtarzaja wiersze zrodla (wspolczynnik w pionie > 1) - uzywana pamiec linii.
+    bool repeatRows;
+    // Image size on the output in pixels (after scale, zoom 4/3 and aspect 3/4).
+    // Rozmiar obrazu na wyjsciu w pikselach (po skali, powiekszeniu 4/3 i korekcie 3/4).
+    uint16_t outImgW, outImgH;
+    // Source pixels per output pixel, fixed point 16.16 (xFrac / yFrac only).
+    // Piksele zrodlowe na piksel wyjscia, staloprzecinkowo 16.16 (tylko xFrac / yFrac).
+    uint32_t xStep, yStep;
+    // Zoom 1.33 actually applied (false when it does not fit).
+    // Powiekszenie 1,33 faktycznie uzyte (false, gdy sie nie miesci).
+    bool zoom;
+    // Zoom 4/3 at scale 1 without aspect correction - fast 3 -> 4 pixel path.
+    // Powiekszenie 4/3 w skali 1 bez korekty - szybka sciezka 3 -> 4 piksele.
+    bool zoom43;
 };
 
 // Library object.
@@ -53,6 +75,10 @@ uint16_t s_outW = 640, s_outH = 480;
 uint16_t s_rotation = 0;
 uint8_t s_scale = 0;
 uint16_t s_border = 0;
+bool s_aspect = false;
+// Zoom 1.33: image enlarged 4/3 in both axes.
+// Powiekszenie 1,33: obraz powiekszony 4/3 w obu osiach.
+bool s_zoom = false;
 // Recompute requested.
 // Zadane przeliczenie.
 volatile bool s_settingsChanged = true;
@@ -61,8 +87,8 @@ volatile bool s_settingsChanged = true;
 uint32_t s_lastSeq = ~0u;
 bool s_lastOn = false, s_lastInv = false;
 
-// Last drawn line (reused when scale >= 2).
-// Ostatnio narysowana linia (powtarzana przy skali >= 2).
+// Last drawn line (reused when output lines repeat a source row).
+// Ostatnio narysowana linia (powtarzana, gdy linie wyjscia powtarzaja wiersz zrodla).
 // Pamiec ostatniej linii: przy skali >= 2 kolejne linie wyjscia sa identyczne - wystarczy kopia.
 uint16_t s_lineCache[720] __attribute__((aligned(4)));
 int32_t s_cacheRow = -1;
@@ -70,6 +96,11 @@ int32_t s_cacheRow = -1;
 // Generacja geometrii zapamietanej linii / biezaca generacja.
 uint32_t s_cacheGen = 0;
 uint32_t s_gen = 0;
+
+// Zoom made a line too long (set in the interrupt, handled in poll()) / limit in CPU cycles (~27 us).
+// Powiekszenie wydluzylo linie za bardzo (ustawiane w przerwaniu, obslugiwane w poll()) / limit w taktach (~27 us).
+volatile bool s_zoomOverload = false;
+uint32_t s_zoomLimitCycles = 27u * 240u;
 
 // Longest line time in CPU cycles.
 // Najdluzszy czas linii w taktach procesora.
@@ -124,12 +155,13 @@ void __not_in_flash_func(drawLine)(uint32_t, uint32_t line, uint32_t* dst) {
         return;
     }
 
-    if (!g.on || s_lcd->frameBusy() || line < g.offY || line >= (uint32_t)g.offY + g.imgH * g.scale) {
+    if (!g.on || s_lcd->frameBusy() || line < g.offY || line >= (uint32_t)g.offY + g.outImgH) {
         fill32(dst, outWords, border2);
         s_cacheRow = -1;
     } else {
-        const int32_t row = (line - g.offY) / g.scale;
-        if (g.scale > 1 && row == s_cacheRow && s_cacheGen == g.gen) {
+        const uint32_t ly = line - g.offY;
+        const int32_t row = g.yFrac ? (int32_t)((ly * g.yStep + g.yStep / 2) >> 16) : (int32_t)(ly / g.scale);
+        if (g.repeatRows && row == s_cacheRow && s_cacheGen == g.gen) {
             copy32(dst, (const uint32_t*)s_lineCache, outWords);
         } else {
             const uint32_t leftWords = g.offX / 2;
@@ -139,7 +171,32 @@ void __not_in_flash_func(drawLine)(uint32_t, uint32_t line, uint32_t* dst) {
             const uint32_t x = g.xorMask | ((uint32_t)g.xorMask << 16);
             const uint32_t n = g.imgW;
             uint32_t* p = dst + leftWords;
-            switch (g.scale) {
+            if (g.zoom43) {
+                // Zoom 4/3 at scale 1: every 3 source pixels a,b,c -> 4 output pixels a,b,b,c (nearest neighbour),
+                // two 32-bit writes, pointer steps only - no per-pixel multiply, same reads as scale 1.
+                // Powiekszenie 4/3 w skali 1: co 3 piksele zrodla a,b,c -> 4 piksele wyjscia a,b,b,c (najblizszy
+                // sasiad), dwa zapisy 32-bit, tylko przesuwanie wskaznika - bez mnozenia na piksel, odczyty jak w skali 1.
+                uint32_t i = 0;
+                for (; i + 3 <= n; i += 3, src += 3 * sx) {
+                    const uint32_t b = src[sx];
+                    *p++ = (src[0] | (b << 16)) ^ x;
+                    *p++ = (b | ((uint32_t)src[2 * sx] << 16)) ^ x;
+                }
+                if (n - i == 2)
+                    *p++ = (src[0] | ((uint32_t)src[sx] << 16)) ^ x;
+                else if (n - i == 1)
+                    *p++ = (src[0] | ((uint32_t)g.border << 16)) ^ (x & 0xFFFF);
+            } else if (g.xFrac) {
+                // Nearest neighbour with a 16.16 step (aspect 3/4, zoom 4/3 or both).
+                // Najblizszy sasiad z krokiem 16.16 (korekta 3/4, powiekszenie 4/3 albo oba).
+                uint16_t* q = (uint16_t*)p;
+                const uint16_t x16 = g.xorMask;
+                const uint32_t m = g.outImgW, st = g.xStep;
+                uint32_t acc = st / 2;  // probka ze srodka piksela / sample at pixel centre
+                for (uint32_t i = 0; i < m; i++, acc += st) *q++ = src[(int32_t)(acc >> 16) * sx] ^ x16;
+                if ((uintptr_t)q & 2) *q++ = g.border;
+                p = (uint32_t*)q;
+            } else switch (g.scale) {
                 case 1: {
                     uint32_t i = 0;
                     for (; i + 1 < n; i += 2, src += 2 * sx) *p++ = (src[0] | ((uint32_t)src[sx] << 16)) ^ x;
@@ -162,7 +219,7 @@ void __not_in_flash_func(drawLine)(uint32_t, uint32_t line, uint32_t* dst) {
                 }
             }
             fill32(p, outWords - (p - dst), border2);
-            if (g.scale > 1) {
+            if (g.repeatRows) {
                 copy32((uint32_t*)s_lineCache, dst, outWords);
                 s_cacheRow = row;
                 s_cacheGen = g.gen;
@@ -173,6 +230,9 @@ void __not_in_flash_func(drawLine)(uint32_t, uint32_t line, uint32_t* dst) {
     // SysTick (uruchomiony przez arduino-pico, rvr 0xFFFFFF) liczy w dol, takt = zegar systemowy
     uint32_t dt = (t0 - systick_hw->cvr) & 0xFFFFFF;
     if (dt > s_maxLineCycles) s_maxLineCycles = dt;
+    // Fail-safe: a zoomed line that nearly fills the line period would break the HDMI signal - poll() turns zoom off.
+    // Zabezpieczenie: linia z powiekszeniem bliska okresowi linii zerwalaby sygnal HDMI - poll() wylacza powiekszenie.
+    if (g.zoom && dt > s_zoomLimitCycles) s_zoomOverload = true;
 }
 
 // Computes geometry into the inactive copy and switches the pointer.
@@ -219,12 +279,33 @@ void recompute() {
                 g.imgH = h;
                 break;
         }
+        // Factors as fractions: x = scale * (zoom ? 4/3) * (aspect ? 3/4), y = scale * (zoom ? 4/3).
+        // Wspolczynniki jako ulamki: x = skala * (zoom ? 4/3) * (korekta ? 3/4), y = skala * (zoom ? 4/3).
+        // Zoom that does not fit even at scale 1 (e.g. 320x480 upright) is skipped.
+        // Powiekszenie, ktore nie miesci sie nawet w skali 1 (np. 320x480 pionowo), jest pomijane.
+        const bool zoom = s_zoom && g.imgW * 4 / 3 * (s_aspect ? 3 : 4) / 4 <= s_outW && g.imgH * 4 / 3 <= s_outH;
+        const uint32_t numX = (zoom ? 4 : 1) * (s_aspect ? 3 : 1), denX = (zoom ? 3 : 1) * (s_aspect ? 4 : 1);
+        const uint32_t numY = zoom ? 4 : 1, denY = zoom ? 3 : 1;
+        g.zoom = zoom;
+        // Image size on the output for a given scale. / Rozmiar obrazu na wyjsciu dla danej skali.
+        auto outWidth = [&](uint32_t s) -> uint32_t { return g.imgW * s * numX / denX; };
+        auto outHeight = [&](uint32_t s) -> uint32_t { return g.imgH * s * numY / denY; };
         uint8_t fit = 1;
-        while ((fit + 1) * g.imgW <= s_outW && (fit + 1) * g.imgH <= s_outH && fit < 4) fit++;
+        while (outWidth(fit + 1) <= s_outW && outHeight(fit + 1) <= s_outH && fit < 4) fit++;
         g.scale = (s_scale == 0 || s_scale > fit) ? fit : s_scale;
-        if (g.imgW * g.scale <= s_outW && g.imgH * g.scale <= s_outH) {
-            g.offX = ((s_outW - g.imgW * g.scale) / 2) & ~1u;  // parzysty: zapis slowami 32-bit
-            g.offY = (s_outH - g.imgH * g.scale) / 2;
+        g.outImgW = outWidth(g.scale);
+        g.outImgH = outHeight(g.scale);
+        g.xFrac = numX != denX;
+        g.yFrac = numY != denY;
+        g.zoom43 = zoom && !s_aspect && g.scale == 1;
+        // Line cache only for whole repeats (>= 2x vertically); at 4/3 only every 4th line repeats - copying costs more.
+        // Pamiec linii tylko przy pelnych powtorzeniach (>= 2x w pionie); przy 4/3 powtarza sie co 4. linia - kopia kosztuje wiecej.
+        g.repeatRows = g.outImgH >= 2 * g.imgH;
+        g.xStep = g.outImgW ? ((uint32_t)g.imgW << 16) / g.outImgW : 0x10000;
+        g.yStep = g.outImgH ? ((uint32_t)g.imgH << 16) / g.outImgH : 0x10000;
+        if (g.outImgW <= s_outW && g.outImgH <= s_outH) {
+            g.offX = ((s_outW - g.outImgW) / 2) & ~1u;  // parzysty: zapis slowami 32-bit
+            g.offY = (s_outH - g.outImgH) / 2;
             g.xorMask = st.inverted ? 0xFFFF : 0;
             g.on = true;
         }
@@ -249,6 +330,7 @@ bool HdmiOutput::begin(VirtualLcd& lcd) {
     if (!s_hdmi->begin(drawLine)) return false;
     s_outW = s_hdmi->width();
     s_outH = s_hdmi->height();
+    s_zoomLimitCycles = 27u * (rp2040.f_cpu() / 1000000);
     s_settingsChanged = true;
     poll();
     return true;
@@ -264,6 +346,16 @@ void HdmiOutput::setScale(uint8_t scale) {
     s_settingsChanged = true;
 }
 
+void HdmiOutput::setAspect(bool on) {
+    s_aspect = on;
+    s_settingsChanged = true;
+}
+
+void HdmiOutput::setZoom(bool on) {
+    s_zoom = on;
+    s_settingsChanged = true;
+}
+
 void HdmiOutput::setBorder(uint16_t rgb565) {
     s_border = rgb565;
     s_settingsChanged = true;
@@ -273,6 +365,14 @@ void HdmiOutput::poll() {
     if (!s_lcd) return;
     VirtualLcdStatus st = s_lcd->status();
     if (s_waiting && st.capture.bytes > 0) s_waiting = false;  // pierwsze dane SPI - koniec ekranu startowego
+    if (s_zoomOverload) {
+        s_zoomOverload = false;
+        if (s_zoom) {
+            s_zoom = false;
+            s_settingsChanged = true;
+            Serial.println("\n[hdmi] Powiekszenie 1,33 wylaczone - linia trwala za dlugo (sygnal HDMI by sie zrywal).");
+        }
+    }
     uint32_t seq = s_lcd->driverSeq();
     if (!s_settingsChanged && seq == s_lastSeq && st.displayOn == s_lastOn && st.inverted == s_lastInv) return;
     s_settingsChanged = false;
@@ -317,6 +417,7 @@ uint16_t HdmiOutput::width() { return s_outW; }
 uint16_t HdmiOutput::height() { return s_outH; }
 uint32_t HdmiOutput::frameCount() { return s_hdmi ? s_hdmi->getFrameCount() : 0; }
 uint8_t HdmiOutput::activeScale() { return s_active->on ? s_active->scale : 0; }
+bool HdmiOutput::activeZoom() { return s_active->on && s_active->zoom && s_zoom; }
 
 uint32_t HdmiOutput::takeMaxLineUs() {
     uint32_t c = s_maxLineCycles;

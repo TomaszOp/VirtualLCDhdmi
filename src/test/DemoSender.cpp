@@ -67,9 +67,12 @@ void DemoSender::run() {
     const PanelSize& panel = *VirtualLcd::findPanel(driver_, res_);
     W_ = panel.width;
     H_ = panel.height;
+    // Clock as large as the panel allows (no 180 px cap) - it is rendered and sent in horizontal bands.
+    // Zegar tak duzy, jak pozwala panel (bez limitu 180 px) - rysowany i wysylany poziomymi pasami.
     clockSize_ = W_ - 10 < H_ - 90 ? W_ - 10 : H_ - 90;
-    if (clockSize_ > 180) clockSize_ = 180;
     if (clockSize_ < 40) clockSize_ = 40;
+    bandH_ = kBandBytes / (clockSize_ * 2);
+    if (bandH_ > clockSize_) bandH_ = clockSize_;
     if (!LoopbackTester::checkWires(pins_, capturePins_, log_)) {
         log_.log("KONIEC: popraw polaczenia");
         return;
@@ -78,7 +81,9 @@ void DemoSender::run() {
         log_.log("BLAD: brak sterownika %s", p.driver);
         return;
     }
-    sprite_ = (uint16_t*)malloc((size_t)clockSize_ * clockSize_ * 2);
+    // Only one band of the sprite is in memory (max kBandBytes) - fits next to the ILI9488 300 KB frame buffer.
+    // W pamieci jest tylko jeden pas sprite (maks. kBandBytes) - miesci sie obok 300 KB bufora ILI9488.
+    sprite_ = (uint16_t*)malloc((size_t)clockSize_ * bandH_ * 2);
     uint32_t actualHz = sprite_ ? master_.open(pins_, clockMhz_ * 1000000) : 0;
     if (!actualHz) {
         log_.log("BLAD: brak pamieci albo SPI nie wystartowal");
@@ -220,8 +225,11 @@ void DemoSender::clock(const LcdProfile& p) {
         float sec = fmodf(now, 60.0f);
         float min = fmodf(now / 60.0f, 60.0f);
         float hour = fmodf(now / 3600.0f, 12.0f);
-        renderClockFace(hour, min, sec);
-        master_.pushImage(sx, sy, clockSize_, clockSize_, sprite_);
+        for (bandY_ = 0; bandY_ < clockSize_; bandY_ += bandH_) {
+            const uint16_t h = clockSize_ - bandY_ < bandH_ ? clockSize_ - bandY_ : bandH_;
+            renderClockFace(hour, min, sec);
+            master_.pushImage(sx, sy + bandY_, clockSize_, h, sprite_);
+        }
 
         int t = (int)now;
         snprintf(time, sizeof(time), "%02d:%02d:%02d", t / 3600 % 24, t / 60 % 60, t % 60);
@@ -240,12 +248,13 @@ void DemoSender::clock(const LcdProfile& p) {
 void DemoSender::renderClockFace(float hours, float minutes, float seconds) {
     const int n = clockSize_;
     const float c = (n - 1) / 2.0f, r = c - 2;
-    for (int i = 0; i < n * n; i++) sprite_[i] = BLACK;
+    const int y0 = bandY_, y1 = bandY_ + bandH_ < n ? bandY_ + bandH_ : n;  // biezacy pas / current band
+    for (int i = 0; i < n * bandH_; i++) sprite_[i] = BLACK;
     // tarcza
-    for (int y = 0; y < n; y++) {
+    for (int y = y0; y < y1; y++) {
         for (int x = 0; x < n; x++) {
             float d = hypotf(x - c, y - c);
-            if (d <= r) sprite_[y * n + x] = d >= r - 3 ? GRAY : FACE;
+            if (d <= r) sprite_[(y - y0) * n + x] = d >= r - 3 ? GRAY : FACE;
         }
     }
     // podzialka godzinowa
@@ -275,7 +284,8 @@ void DemoSender::spriteLine(float x0, float y0, float x1, float y1, int thicknes
         for (int oy = -half; oy <= half; oy++)
             for (int ox = -half; ox <= half; ox++) {
                 int px = x + ox, py = y + oy;
-                if (px >= 0 && py >= 0 && px < n && py < n) sprite_[py * n + px] = color;
+                if (px >= 0 && px < n && py >= bandY_ && py < bandY_ + bandH_ && py < n)
+                    sprite_[(py - bandY_) * n + px] = color;
             }
     }
 }
@@ -284,8 +294,9 @@ void DemoSender::spriteDot(int cx, int cy, int r, uint16_t color) {
     const int n = clockSize_;
     for (int y = -r; y <= r; y++)
         for (int x = -r; x <= r; x++)
-            if (x * x + y * y <= r * r && cx + x >= 0 && cy + y >= 0 && cx + x < n && cy + y < n)
-                sprite_[(cy + y) * n + cx + x] = color;
+            if (x * x + y * y <= r * r && cx + x >= 0 && cx + x < n && cy + y >= bandY_ &&
+                cy + y < bandY_ + bandH_ && cy + y < n)
+                sprite_[(cy + y - bandY_) * n + cx + x] = color;
 }
 
 uint32_t DemoSender::random() {

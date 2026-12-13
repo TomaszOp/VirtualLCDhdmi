@@ -10,6 +10,7 @@
 
 #include "drivers/Gc9a01Driver.h"
 #include "drivers/Ili9341Driver.h"
+#include "drivers/Ili9488Driver.h"
 #include "drivers/St7735Driver.h"
 #include "drivers/St7735RDriver.h"
 #include "drivers/St7735SDriver.h"
@@ -39,6 +40,8 @@ constexpr size_t countOf(const PanelSize (&)[N]) {
 const DriverEntry kDrivers[] = {
     {Ili9341Driver::kName, []() -> LcdDriver* { return new Ili9341Driver(); }, Ili9341Driver::kPanels,
      countOf(Ili9341Driver::kPanels)},
+    {Ili9488Driver::kName, []() -> LcdDriver* { return new Ili9488Driver(); }, Ili9488Driver::kPanels,
+     countOf(Ili9488Driver::kPanels)},
     {St7789Driver::kName, []() -> LcdDriver* { return new St7789Driver(); }, St7789Driver::kPanels,
      countOf(St7789Driver::kPanels)},
     {Gc9a01Driver::kName, []() -> LcdDriver* { return new Gc9a01Driver(); }, Gc9a01Driver::kPanels,

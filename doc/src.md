@@ -74,7 +74,7 @@ Shown in `status`; not yet applied to the HDMI image.
 Settings structures and their storage in LittleFS (`/lcd.bin`, `/hdmi.bin`, header magic "VLCD" +
 struct size – a different struct version means defaults). `loadLcd/saveLcd/loadHdmi/saveHdmi`.
 `LcdSettings`: controller, resolution, rotation, scale, ignore backlight. `HdmiSettings`: mode
-640/720, border colour.
+640/720, border colour, zoom 1.33, 16:9 aspect correction.
 
 ### `src/capture/`
 
@@ -92,6 +92,7 @@ struct size – a different struct version means defaults). `loadLcd/saveLcd/loa
 | `LcdDriver.h` | `PanelSize` (name, size, window offset, round, bgr/inverted overrides) and the abstract `LcdDriver`: `nativeWidth/Height`, `attach(FrameBuffer*)`, `setPanel`, `reset`, `command`, `data`, `displayOn`, `inverted`, `testInit` |
 | `MipiDcsDriver.h/.cpp` | `MipiDcsDriver` – common MIPI DCS logic: SWRESET, SLPIN/OUT, INVON/OFF, DISPON/OFF, CASET/RASET window, RAMWR/RAMWRC pixel writes with auto-increment, MADCTL (MY/MX/MV/BGR + panel mirror), COLMOD 16/18 bit (18 bit converted to RGB565), `PanelTraits`; helpers `onParam` (hook for vendor commands), `setScanMirror`, `send`, `testFillRect`, `testPattern` |
 | `Ili9341Driver.h` | ILI9341 240×320, BGR, mirror X; handles `0xB6` SS/GS scan direction (LovyanGFX) |
+| `Ili9488Driver.h` | ILI9488 320×480, 18-bit colour over SPI (3 bytes/pixel), BGR, mirror X, `0xB6` as ILI9341; frame buffer 300 KB |
 | `St7789Driver.h` | ST7789 240×320 memory, IPS (inverted), panels 240×320 … 76×284 with window offsets |
 | `Gc9a01Driver.h` | GC9A01 240×240 round, BGR, mirror X, IPS, `0xB6` as ILI9341 |
 | `St7735Base.h` | common ST7735: memory 132×162, mirror X+Y, panels 128×160, 128×128, 80×160 (per-panel BGR/IPS) |
@@ -105,18 +106,18 @@ HDMI through Adafruit DVI HSTX in `DVHSTXScanline` mode – no 640×480 frame bu
 |---|---|
 | `create(width)` | constructs `DVHSTXScanline` (640 → 640×480, 720 → 720×480); claims DMA 0–2 – call first |
 | `begin(lcd)` | starts HSTX with the line callback on the current core (0) |
-| `setRotation/setScale/setBorder` | view settings, applied by `poll()` |
+| `setRotation/setScale/setBorder/setZoom/setAspect` | view settings, applied by `poll()`; `setZoom` = zoom 1.33 (image ×4/3 in both axes, skipped when it does not fit); `setAspect` = 16:9 correction (image ×3/4 horizontally). Non-integer factors use nearest neighbour with a 16.16 step (`xStep`/`yStep`) |
 | `poll()` | core 0: on controller/panel/settings/display-on/inversion change recomputes the `Geometry` (start pointer, X/Y steps for rotation, scale, offsets) into the inactive copy and swaps the pointer; ends the boot screen on the first SPI bytes |
 | `splashClear/splashText/setWaiting/waiting` | boot screen "CZEKAM NA SYGNAL": 1-bit 320×120 bitmap shown 2×, Font5x7 text |
-| `width/height/frameCount/activeScale/takeMaxLineUs` | information for `status` |
+| `width/height/frameCount/activeScale/activeZoom/takeMaxLineUs` | information for `status` |
 | `drawLine` (internal, RAM, interrupt) | builds one output line: border, pixels read along the rotated row with integer scaling (32-bit writes), XOR for inversion; repeats the cached line when scale ≥ 2; measures the time with SysTick |
 
 ### `src/console/SerialConsole.h / .cpp` – class `SerialConsole`
 
 USB serial console: echo, Backspace, prompt `> `. `poll()` reads characters, `execute()` runs
-commands (`status`, `drivers`, `driver`, `rot`, `scale`, `border`, `backlight`, `mode`, `save`,
+commands (`status`, `drivers`, `driver`, `rot`, `scale`, `border`, `zoom`, `aspect`, `backlight`, `mode`, `save`,
 `pattern`, `test`, `demo`, `reboot`, `show`, `config`). The **`config` wizard** is a state machine
-(`WizStep`: driver → resolution → rotation → scale → backlight → mode → border → finish) working
+(`WizStep`: driver → resolution → rotation → scale → backlight → mode → zoom → aspect → border → finish) working
 on a copy of the settings; `wizardApply()` applies and optionally saves.
 `printConfig()` prints settings (boot, `show`), `buildSplash()` fills the HDMI boot screen.
 
@@ -124,7 +125,7 @@ on a copy of the settings; `wizardApply()` applies and optionally saves.
 
 | File | Contents |
 |---|---|
-| `SpiLcdMaster.h/.cpp` | `LoopbackPins`, `LcdInitCmd`, `LcdProfile` (init sequences copied from Adafruit libraries + MADCTL for rotation 0/1, `kProfiles[]`), `SpiLcdMaster` – hardware SPI master imitating an LCD library: `open/close`, `hardwareReset`, `init`, `command`, `data`, `window`, `fillRect`, `pushPixels`, `pushImage`; `setIdleHook/idle/waitMs` keep the console alive during tests |
+| `SpiLcdMaster.h/.cpp` | `LoopbackPins`, `LcdInitCmd`, `LcdProfile` (init sequences copied from Adafruit libraries + MADCTL for rotation 0/1, `kProfiles[]`, `bytesPerPixel` 2/3), `SpiLcdMaster` – hardware SPI master imitating an LCD library: `open/close`, `hardwareReset`, `init`, `command`, `data`, `window`, `fillRect`, `pushPixels`, `pushImage`; `setIdleHook/idle/waitMs` keep the console alive during tests |
 | `LoopbackTester.h/.cpp` | `LoopbackTester`: `checkWires()` toggles each wire and checks the input; `start("DRV[/RES][@MHz]"\|"all")`, `runPending()` sends a known image at 10/20/40 MHz, then `verify()` compares the frame buffer pixel by pixel, checks rotation (MADCTL), byte count, display state |
 | `DemoSender.h/.cpp` | `DemoSender`: animated demo over the self-test wiring – random rectangles, coloured texts, a 5 s sprite clock (like TFT_eSPI sprites) |
 | `TestLog.h/.cpp` | `TestLog`: one test at a time (`begin/end`), `log()` prints `[test] …` to the console and keeps the text |
@@ -210,7 +211,7 @@ Widoczne w `status`; jeszcze nie wpływa na obraz HDMI.
 Struktury ustawień i ich zapis w LittleFS (`/lcd.bin`, `/hdmi.bin`, nagłówek „VLCD” + rozmiar
 struktury – inna wersja struktury = wartości domyślne). `loadLcd/saveLcd/loadHdmi/saveHdmi`.
 `LcdSettings`: sterownik, rozdzielczość, obrót, skala, pomijanie podświetlenia. `HdmiSettings`:
-tryb 640/720, kolor ramki.
+tryb 640/720, kolor ramki, powiększenie 1,33, korekta proporcji 16:9.
 
 ### `src/capture/`
 
@@ -228,6 +229,7 @@ tryb 640/720, kolor ramki.
 | `LcdDriver.h` | `PanelSize` (nazwa, rozmiar, przesunięcie okna, okrągły, cechy bgr/inverted) i abstrakcyjna `LcdDriver`: `nativeWidth/Height`, `attach(FrameBuffer*)`, `setPanel`, `reset`, `command`, `data`, `displayOn`, `inverted`, `testInit` |
 | `MipiDcsDriver.h/.cpp` | `MipiDcsDriver` – wspólna logika MIPI DCS: SWRESET, SLPIN/OUT, INVON/OFF, DISPON/OFF, okno CASET/RASET, zapis pikseli RAMWR/RAMWRC z autoinkrementacją, MADCTL (MY/MX/MV/BGR + lustro panelu), COLMOD 16/18 bit (18 bit zamieniane na RGB565), `PanelTraits`; pomocnicze `onParam` (miejsce na komendy producenta), `setScanMirror`, `send`, `testFillRect`, `testPattern` |
 | `Ili9341Driver.h` | ILI9341 240×320, BGR, lustro X; obsługa `0xB6` SS/GS – kierunek skanowania (LovyanGFX) |
+| `Ili9488Driver.h` | ILI9488 320×480, kolor 18 bit po SPI (3 bajty/piksel), BGR, lustro X, `0xB6` jak ILI9341; bufor obrazu 300 KB |
 | `St7789Driver.h` | ST7789, pamięć 240×320, IPS (odwrócone kolory), panele 240×320 … 76×284 z przesunięciem okna |
 | `Gc9a01Driver.h` | GC9A01 240×240 okrągły, BGR, lustro X, IPS, `0xB6` jak ILI9341 |
 | `St7735Base.h` | wspólny ST7735: pamięć 132×162, lustro X+Y, panele 128×160, 128×128, 80×160 (BGR/IPS wg panelu) |
@@ -241,18 +243,18 @@ HDMI przez Adafruit DVI HSTX w trybie `DVHSTXScanline` – bez bufora ramki 640�
 |---|---|
 | `create(width)` | tworzy `DVHSTXScanline` (640 → 640×480, 720 → 720×480); zajmuje DMA 0–2 – wołać najpierw |
 | `begin(lcd)` | startuje HSTX z funkcją linii na bieżącym rdzeniu (0) |
-| `setRotation/setScale/setBorder` | ustawienia widoku, stosowane przez `poll()` |
+| `setRotation/setScale/setBorder/setZoom/setAspect` | ustawienia widoku, stosowane przez `poll()`; `setZoom` = powiększenie 1,33 (obraz ×4/3 w obu osiach, pomijane, gdy się nie mieści); `setAspect` = korekta 16:9 (obraz ×3/4 w poziomie). Niecałkowite współczynniki: najbliższy sąsiad z krokiem 16.16 (`xStep`/`yStep`) |
 | `poll()` | rdzeń 0: po zmianie sterownika/panelu/ustawień/wł. ekranu/inwersji przelicza `Geometry` (wskaźnik początku, kroki X/Y dla obrotu, skala, przesunięcia) w nieaktywnej kopii i podmienia wskaźnik; kończy ekran startowy przy pierwszych bajtach SPI |
 | `splashClear/splashText/setWaiting/waiting` | ekran startowy „CZEKAM NA SYGNAL”: bitmapa 1-bit 320×120 pokazywana 2×, tekst fontem 5×7 |
-| `width/height/frameCount/activeScale/takeMaxLineUs` | informacje dla `status` |
+| `width/height/frameCount/activeScale/activeZoom/takeMaxLineUs` | informacje dla `status` |
 | `drawLine` (wewnętrzna, RAM, przerwanie) | składa jedną linię wyjścia: ramka, piksele czytane wzdłuż obróconego wiersza ze skalą całkowitą (zapis 32-bit), XOR dla inwersji; przy skali ≥ 2 powtarza zapamiętaną linię; mierzy czas SysTickiem |
 
 ### `src/console/SerialConsole.h / .cpp` – klasa `SerialConsole`
 
 Konsola USB: echo, Backspace, znak zachęty `> `. `poll()` czyta znaki, `execute()` wykonuje komendy
-(`status`, `drivers`, `driver`, `rot`, `scale`, `border`, `backlight`, `mode`, `save`, `pattern`,
+(`status`, `drivers`, `driver`, `rot`, `scale`, `border`, `zoom`, `aspect`, `backlight`, `mode`, `save`, `pattern`,
 `test`, `demo`, `reboot`, `show`, `config`). **Kreator `config`** to maszyna stanów (`WizStep`:
-sterownik → rozdzielczość → obrót → skala → podświetlenie → tryb → ramka → koniec) działająca na
+sterownik → rozdzielczość → obrót → skala → podświetlenie → tryb → powiększenie → korekta → ramka → koniec) działająca na
 kopii ustawień; `wizardApply()` stosuje je i opcjonalnie zapisuje.
 `printConfig()` wypisuje ustawienia (start, `show`), `buildSplash()` wypełnia ekran startowy HDMI.
 
@@ -260,7 +262,7 @@ kopii ustawień; `wizardApply()` stosuje je i opcjonalnie zapisuje.
 
 | Plik | Zawartość |
 |---|---|
-| `SpiLcdMaster.h/.cpp` | `LoopbackPins`, `LcdInitCmd`, `LcdProfile` (sekwencje startowe skopiowane z bibliotek Adafruit + MADCTL dla rotacji 0/1, `kProfiles[]`), `SpiLcdMaster` – sprzętowe SPI master udające bibliotekę LCD: `open/close`, `hardwareReset`, `init`, `command`, `data`, `window`, `fillRect`, `pushPixels`, `pushImage`; `setIdleHook/idle/waitMs` utrzymują konsolę w czasie testów |
+| `SpiLcdMaster.h/.cpp` | `LoopbackPins`, `LcdInitCmd`, `LcdProfile` (sekwencje startowe skopiowane z bibliotek Adafruit + MADCTL dla rotacji 0/1, `kProfiles[]`, `bytesPerPixel` 2/3), `SpiLcdMaster` – sprzętowe SPI master udające bibliotekę LCD: `open/close`, `hardwareReset`, `init`, `command`, `data`, `window`, `fillRect`, `pushPixels`, `pushImage`; `setIdleHook/idle/waitMs` utrzymują konsolę w czasie testów |
 | `LoopbackTester.h/.cpp` | `LoopbackTester`: `checkWires()` przełącza każdy przewód i sprawdza wejście; `start("STER[/ROZDZ][@MHz]"\|"all")`, `runPending()` wysyła znany obraz przy 10/20/40 MHz, potem `verify()` porównuje bufor piksel po pikselu, sprawdza obrót (MADCTL), liczbę bajtów, stan ekranu |
 | `DemoSender.h/.cpp` | `DemoSender`: animowane demo przez przewody autotestu – losowe prostokąty, kolorowe napisy, zegar ze sprite przez 5 s (jak sprite w TFT_eSPI) |
 | `TestLog.h/.cpp` | `TestLog`: jeden test naraz (`begin/end`), `log()` wypisuje `[test] …` w konsoli i zapamiętuje tekst |
@@ -272,4 +274,4 @@ kopii ustawień; `wizardApply()` stosuje je i opcjonalnie zapisuje.
 |---|---|
 | `platformio.ini` | płytka, rdzeń arduino-pico, `f_cpu = 150 MHz` (wymóg biblioteki), LittleFS 64 KB, zależność biblioteki, skrypt pioasm |
 | `tools/pioasm.py` | skrypt przed kompilacją: generuje `*.pio.h` z `*.pio`, gdy się zmienił |
-
+| `doc/projektHdmi.md` | notatki projektowe i plan |

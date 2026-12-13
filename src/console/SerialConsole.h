@@ -43,7 +43,7 @@ private:
     // Wizard steps (WizOff = normal command line).
     // Kroki kreatora (WizOff = zwykla linia komend).
     // Kreator "config": krok po kroku, wybor numerem, Enter = bez zmian.
-    enum WizStep : uint8_t { WizOff, WizDriver, WizRes, WizRot, WizScale, WizBacklight, WizMode, WizBorder, WizFinish };
+    enum WizStep : uint8_t { WizOff, WizDriver, WizRes, WizRot, WizScale, WizBacklight, WizMode, WizZoom, WizAspect, WizBorder, WizFinish };
     // Copies the settings and starts the wizard.
     // Kopiuje ustawienia i startuje kreator.
     void wizardStart();

@@ -103,7 +103,7 @@ private:
     uint16_t W_ = 240, H_ = 320;      // widoczne okno panelu (rysowanie wzgledem niego)
     // Clock sprite size.
     // Rozmiar sprite zegara.
-    uint16_t clockSize_ = 180;         // sprite zegara (kwadrat), dopasowany do panelu
+    uint16_t clockSize_ = 180;         // zegar (kwadrat), dopasowany do panelu
     // SPI clock.
     // Zegar SPI.
     uint32_t clockMhz_ = 20;
@@ -113,8 +113,14 @@ private:
     // SPI sender.
     // Nadajnik SPI.
     SpiLcdMaster master_;
-    // Clock sprite buffer.
-    // Bufor sprite zegara.
+    // Size of one sprite band in bytes (the clock is sent in bands).
+    // Rozmiar jednego pasa sprite w bajtach (zegar wysylany pasami).
+    static constexpr size_t kBandBytes = 16384;
+    // Current band: first row and height in rows.
+    // Biezacy pas: pierwszy wiersz i wysokosc w wierszach.
+    uint16_t bandY_ = 0, bandH_ = 1;
+    // One band of the clock sprite (clockSize_ x bandH_ pixels).
+    // Jeden pas sprite zegara (clockSize_ x bandH_ pikseli).
     uint16_t* sprite_ = nullptr;
     // One character buffer.
     // Bufor jednego znaku.

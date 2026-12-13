@@ -12,6 +12,7 @@
 
 #include "drivers/Gc9a01Driver.h"
 #include "drivers/Ili9341Driver.h"
+#include "drivers/Ili9488Driver.h"
 #include "drivers/St7735Driver.h"
 #include "drivers/St7735RDriver.h"
 #include "drivers/St7735SDriver.h"
@@ -43,6 +44,27 @@ static const LcdInitCmd kIli9341Init[] = {
     {0xE1, 15, {0x00, 0x0E, 0x14, 0x03, 0x11, 0x07, 0x31, 0xC1, 0x48, 0x08, 0x0F, 0x0C, 0x31, 0x36, 0x0F}, 0},
     {0x11, 0, {}, 150},                                  // SLPOUT
     {0x29, 0, {}, 150},                                  // DISPON
+};
+
+// ILI9488 init sequence as in TFT_eSPI (ILI9488_Init.h): 18-bit colour over SPI (COLMOD 0x66), MADCTL = MX | BGR.
+// Sekwencja startowa ILI9488 jak w TFT_eSPI (ILI9488_Init.h): kolor 18 bit po SPI (COLMOD 0x66), MADCTL = MX | BGR.
+static const LcdInitCmd kIli9488Init[] = {
+    {0x01, 0, {}, 120},                                  // SWRESET
+    {0xE0, 15, {0x00, 0x03, 0x09, 0x08, 0x16, 0x0A, 0x3F, 0x78, 0x4C, 0x09, 0x0A, 0x08, 0x16, 0x1A, 0x0F}, 0},
+    {0xE1, 15, {0x00, 0x16, 0x19, 0x03, 0x0F, 0x05, 0x32, 0x45, 0x46, 0x04, 0x0E, 0x0D, 0x35, 0x37, 0x0F}, 0},
+    {0xC0, 2, {0x17, 0x15}, 0},                          // Power Control 1
+    {0xC1, 1, {0x41}, 0},                                // Power Control 2
+    {0xC5, 3, {0x00, 0x12, 0x80}, 0},                    // VCOM
+    {0x36, 1, {0x48}, 0},                                // MADCTL = MX | BGR
+    {0x3A, 1, {0x66}, 0},                                // COLMOD 18 bit
+    {0xB0, 1, {0x00}, 0},                                // Interface Mode
+    {0xB1, 1, {0xA0}, 0},                                // Frame Rate
+    {0xB4, 1, {0x02}, 0},                                // Inversion Control
+    {0xB6, 3, {0x02, 0x02, 0x3B}, 0},                    // DFUNCTR
+    {0xE9, 1, {0x00}, 0},                                // Set Image Function
+    {0xF7, 4, {0xA9, 0x51, 0x2C, 0x82}, 0},              // Adjust Control 3
+    {0x11, 0, {}, 120},                                  // SLPOUT
+    {0x29, 0, {}, 25},                                   // DISPON
 };
 
 // Sekwencja jak w Adafruit_ST7789.
@@ -162,6 +184,7 @@ static const LcdProfile kProfiles[] = {
     // ST7735: rotacja 1 = MY | MV (+ BGR) jak w Adafruit
     {St7735Driver::kName, kSt7735Init, sizeof(kSt7735Init) / sizeof(LcdInitCmd), 132, 162, 0xC8, 0xA8},
     {St7735RDriver::kName, kSt7735RInit, sizeof(kSt7735RInit) / sizeof(LcdInitCmd), 132, 162, 0xC8, 0xA8},
+    {Ili9488Driver::kName, kIli9488Init, sizeof(kIli9488Init) / sizeof(LcdInitCmd), 320, 480, 0x48, 0x28, 3},
     {St7735SDriver::kName, kSt7735SInit, sizeof(kSt7735SInit) / sizeof(LcdInitCmd), 132, 162, 0xC8, 0xA8},
 };
 
@@ -190,6 +213,7 @@ uint32_t SpiLcdMaster::open(const LoopbackPins& pins, uint32_t clockHz) {
     close();
     pins_ = pins;
     bytesSent_ = 0;
+    bpp_ = 2;
     originX_ = originY_ = 0;
     txBuf_ = (uint8_t*)malloc(kTxBufSize);
     if (!txBuf_) return 0;
@@ -245,6 +269,7 @@ uint8_t LcdProfile::madctlFor(uint8_t madctl, const PanelSize& panel) {
 }
 
 void SpiLcdMaster::init(const LcdProfile& p, const PanelSize& panel) {
+    bpp_ = p.bytesPerPixel == 3 ? 3 : 2;
     for (size_t i = 0; i < p.initCount; i++) {
         command(p.init[i].cmd, p.init[i].params, p.init[i].len);
         if (p.init[i].delayMs) waitMs(p.init[i].delayMs);
@@ -293,14 +318,12 @@ void SpiLcdMaster::fillRect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint
     if (w == 0 || h == 0) return;
     window(x, y, x + w - 1, y + h - 1);
     command(0x2C);
-    size_t total = (size_t)w * h * 2;
-    size_t fill = total < kTxBufSize ? total : kTxBufSize;
-    for (size_t i = 0; i < fill; i += 2) {
-        txBuf_[i] = color >> 8;
-        txBuf_[i + 1] = color;
-    }
+    const size_t chunk = (kTxBufSize / bpp_) * bpp_;  // cale piksele w porcji / whole pixels per chunk
+    size_t total = (size_t)w * h * bpp_;
+    size_t fill = total < chunk ? total : chunk;
+    for (size_t i = 0; i < fill; i += bpp_) encode(txBuf_ + i, color, bpp_);
     while (total) {
-        size_t n = total < kTxBufSize ? total : kTxBufSize;
+        size_t n = total < chunk ? total : chunk;
         data(txBuf_, n);
         total -= n;
     }
@@ -308,12 +331,10 @@ void SpiLcdMaster::fillRect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint
 
 void SpiLcdMaster::pushPixels(const uint16_t* pixels, size_t count) {
     while (count) {
-        size_t n = count < kTxBufSize / 2 ? count : kTxBufSize / 2;
-        for (size_t i = 0; i < n; i++) {
-            txBuf_[i * 2] = pixels[i] >> 8;
-            txBuf_[i * 2 + 1] = pixels[i];
-        }
-        data(txBuf_, n * 2);
+        const size_t per = kTxBufSize / bpp_;
+        size_t n = count < per ? count : per;
+        for (size_t i = 0; i < n; i++) encode(txBuf_ + i * bpp_, pixels[i], bpp_);
+        data(txBuf_, n * bpp_);
         pixels += n;
         count -= n;
     }
