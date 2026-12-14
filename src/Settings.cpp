@@ -6,6 +6,7 @@
 
 #include <Arduino.h>
 #include <LittleFS.h>
+#include "lang/Lang.h"
 
 namespace {
 
@@ -23,7 +24,7 @@ bool s_mounted = false;
 // Montuje LittleFS przy pierwszym uzyciu (formatuje pusta partycje).
 bool mount() {
     if (!s_mounted) s_mounted = LittleFS.begin();  // przy pierwszym uzyciu partycja jest formatowana
-    if (!s_mounted) Serial.println("[settings] LittleFS niedostepny");
+    if (!s_mounted) Serial.println(TXT_SETTINGS_NO_FS);
     return s_mounted;
 }
 

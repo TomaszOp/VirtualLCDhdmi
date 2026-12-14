@@ -13,6 +13,7 @@
 
 #include "VirtualLcd.h"
 #include "hardware/gpio.h"
+#include "lang/Lang.h"
 
 // SPI clocks tested by default.
 // Zegary SPI testowane domyslnie.
@@ -46,7 +47,7 @@ void LoopbackTester::runPending() {
 
 void LoopbackTester::run() {
     if (!checkWires(pins_, capturePins_, log_)) {
-        log_.log("KONIEC: popraw polaczenia");
+        log_.log(TXT_TEST_FIX_WIRING);
         return;
     }
     bool all = strcasecmp(driver_, "all") == 0;
@@ -56,7 +57,7 @@ void LoopbackTester::run() {
         if (!all && strcasecmp(p.driver, driver_) != 0) continue;
         const PanelSize& panel = *VirtualLcd::findPanel(p.driver, all ? nullptr : res_);
         if (!lcd_.selectDriver(p.driver, panel.name)) {
-            log_.log("%s: BLAD - brak sterownika", p.driver);
+            log_.log(TXT_TEST_NO_DRIVER, p.driver);
             continue;
         }
         for (uint32_t clock : kClocks) {
@@ -65,15 +66,15 @@ void LoopbackTester::run() {
             if (runProfile(p, panel, clock)) passed++;
         }
     }
-    if (total == 0) log_.log("Nieznany sterownik: %s", driver_);
-    else log_.log("KONIEC: %d/%d OK", passed, total);
+    if (total == 0) log_.log(TXT_TEST_UNKNOWN_DRIVER, driver_);
+    else log_.log(TXT_TEST_SUMMARY, passed, total);
     lcd_.markAllDirty();
 }
 
 bool LoopbackTester::runProfile(const LcdProfile& p, const PanelSize& panel, uint32_t clockHz) {
     uint32_t actualHz = master_.open(pins_, clockHz);
     if (!actualHz) {
-        log_.log("%s @ %lu MHz: BLAD - SPI nie wystartowal", p.driver, (unsigned long)(clockHz / 1000000));
+        log_.log(TXT_TEST_SPI_FAILED, p.driver, (unsigned long)(clockHz / 1000000));
         return false;
     }
     VirtualLcdStatus before = lcd_.status();
@@ -135,12 +136,11 @@ bool LoopbackTester::runProfile(const LcdProfile& p, const PanelSize& panel, uin
     uint32_t bytes = s.capture.bytes - before.capture.bytes;
     bool ok = bad == 0 && badRot == 0 && s.displayOn && !s.inverted && bytes == expected;
     // printf w arduino-pico nie wypisuje float - MHz z jednym miejscem po przecinku z liczb calkowitych
-    log_.log("%s %s @ %lu.%lu MHz: %s - bledne piksele %lu/%lu, rotacja %lu/300, bajty %lu/%lu, ekran %s%s, "
-             "wysylka %lu ms (z resetem i init)",
-             p.driver, panel.name, (unsigned long)(actualHz / 1000000), (unsigned long)(actualHz / 100000 % 10), ok ? "OK" : "BLAD", (unsigned long)bad,
+    log_.log(TXT_TEST_RESULT,
+             p.driver, panel.name, (unsigned long)(actualHz / 1000000), (unsigned long)(actualHz / 100000 % 10), ok ? "OK" : TXT_TEST_ERROR, (unsigned long)bad,
              (unsigned long)total, (unsigned long)badRot, (unsigned long)bytes, (unsigned long)expected,
-             s.displayOn ? "wl." : "WYL.", s.inverted ? " ODWROCONY" : "", (unsigned long)sendMs);
-    if (bad) log_.log("  pierwszy blad: %s", firstError);
+             s.displayOn ? TXT_TEST_SCREEN_ON : TXT_TEST_SCREEN_OFF, s.inverted ? TXT_TEST_INVERTED : "", (unsigned long)sendMs);
+    if (bad) log_.log(TXT_TEST_FIRST_ERROR, firstError);
     return ok;
 }
 
@@ -156,7 +156,7 @@ uint32_t LoopbackTester::verify(const PanelSize& panel, char* firstError, size_t
             uint16_t want = patternColor(x, y);
             if (line[x] == want) continue;
             if (bad == 0)
-                snprintf(firstError, errLen, "(%u,%u) jest %04X, powinno %04X", x, y, line[x], want);
+                snprintf(firstError, errLen, TXT_TEST_PIXEL_ERROR, x, y, line[x], want);
             bad++;
         }
     }
@@ -181,7 +181,7 @@ bool LoopbackTester::checkWires(const LoopbackPins& pins, const SpiPins& capture
                           {"CS", pins.cs, capturePins.cs},
                           {"RST", pins.rst, capturePins.rst}};
     char line[160];
-    int n = snprintf(line, sizeof(line), "Przewody:");
+    int n = snprintf(line, sizeof(line), TXT_TEST_WIRES);
     bool ok = true;
     for (const auto& w : wires) {
         if (w.out < 0 || w.in < 0) continue;
@@ -197,7 +197,7 @@ bool LoopbackTester::checkWires(const LoopbackPins& pins, const SpiPins& capture
         bool wireOk = high == 1 && low == 0;
         ok &= wireOk;
         n += snprintf(line + n, sizeof(line) - n, " %s(GP%d->GP%d) %s", w.name, w.out, w.in,
-                      wireOk ? "OK" : (high == low ? "BRAK" : "ODWROCONY"));
+                      wireOk ? "OK" : (high == low ? TXT_TEST_WIRE_MISSING : TXT_TEST_WIRE_INVERTED));
     }
     log.log("%s", line);
     for (const auto& w : wires)

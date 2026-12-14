@@ -9,6 +9,7 @@
 #include "hardware/dma.h"
 #include "hardware/gpio.h"
 #include "spi_capture.pio.h"
+#include "lang/Lang.h"
 
 // DMA ring buffer (32 KB, aligned to its size).
 // Pierscien DMA (32 KB, wyrownany do rozmiaru).
@@ -25,7 +26,7 @@ bool PioSpiCapture::begin(const SpiPins& pins, SpiSink* sink) {
     pins_ = pins;
     sink_ = sink;
     if (pins.dc != pins.mosi + 1 || pins.sck != pins.mosi + 2 || pins.cs != pins.mosi + 3) {
-        Serial.println("[capture] MOSI, D/C, SCK, CS musza byc kolejnymi GPIO");
+        Serial.println(TXT_CAPTURE_PINS_ORDER);
         return false;
     }
     for (uint32_t w = 0; w < 65536; w++) {
@@ -50,7 +51,7 @@ bool PioSpiCapture::begin(const SpiPins& pins, SpiSink* sink) {
 
     if (!pio_claim_free_sm_and_add_program_for_gpio_range(&spi_capture_program, &pio_, &sm_, &offset_, pins.mosi, 4,
                                                           true)) {
-        Serial.println("[capture] Brak wolnej maszyny PIO");
+        Serial.println(TXT_CAPTURE_NO_SM);
         return false;
     }
     pio_sm_config c = spi_capture_program_get_default_config(offset_);
@@ -64,7 +65,7 @@ bool PioSpiCapture::begin(const SpiPins& pins, SpiSink* sink) {
     armDma();
     pio_sm_set_enabled(pio_, sm_, true);
 
-    Serial.printf("[capture] PIO%u SM%u: MOSI=GP%d DC=GP%d SCK=GP%d CS=GP%d RST=GP%d, DMA kanal %d\n",
+    Serial.printf(TXT_CAPTURE_STARTED,
                   pio_get_index(pio_), sm_, pins.mosi, pins.dc, pins.sck, pins.cs, pins.rst, dmaChannel_);
     return true;
 }

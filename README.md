@@ -119,6 +119,19 @@ appears as the `RP2350` drive; then run `pio run -t upload` again (or copy
 `board_build.f_cpu = 150000000L` – required by the Adafruit DVI HSTX library, which itself
 switches the clock to 240 MHz.
 
+**Language.** Console messages and on-screen texts (boot screen, demo) are available in Polish
+and English. Choose the language in `platformio.ini` and rebuild:
+
+```ini
+custom_language = EN    ; PL (default) or EN
+```
+
+All texts are in `src/lang/` – one file per language (`lang_pl.h`, `lang_en.h`).
+To add a language, copy `lang_en.h` to `lang_xx.h`, translate the texts (keep every `TXT_` name
+and the `%` placeholders in the same order), add one `#elif` line in `src/lang/Lang.h` and set
+`custom_language = XX`. On-screen texts may use only A–Z, 0–9, space and `: - . ! /` (5×7 font);
+console texts only ASCII.
+
 ### Configuration
 
 Open the serial console (`pio device monitor`) and type **`config`**. The wizard asks, step by step:
@@ -136,7 +149,7 @@ Open the serial console (`pio device monitor`) and type **`config`**. The wizard
    If the TV has a 4:3 picture mode, using that instead is the simplest fix
 9. border colour (list or `RRGGBB`)
 
-Each step shows a numbered list, `<- teraz` marks the current value; **Enter** keeps it,
+Each step shows a numbered list, `<- current` marks the current value (`<- teraz` in the Polish version); **Enter** keeps it,
 **`q`** aborts. At the end: 1) save and apply, 2) apply without saving, 3) cancel.
 
 Saved settings are loaded at power-up and printed on the console; `show` prints them any time.
@@ -220,7 +233,9 @@ src/
   Settings.*               settings in LittleFS (/lcd.bin, /hdmi.bin)
   Backlight.*              duty-cycle measurement of the LED pin (PWM counter)
   test/                    loopback test, demo, SPI master imitating LCD libraries
+  lang/                    texts in each language (Lang.h selects lang_pl.h / lang_en.h)
 tools/pioasm.py            generates *.pio.h before the build
+tools/lang.py              turns custom_language from platformio.ini into a define
 ```
 
 Key points: the HDMI object is created before SPI capture (the library claims DMA channels 0–2);
@@ -336,6 +351,19 @@ puść BOOT – płytka pojawi się jako dysk `RP2350`; potem ponownie `pio run 
 `board_build.f_cpu = 150000000L` – tego wymaga biblioteka Adafruit DVI HSTX, która sama
 przestawia zegar na 240 MHz.
 
+**Wersja językowa.** Komunikaty konsoli i napisy na ekranie (ekran startowy, demo) są dostępne
+po polsku i po angielsku. Język wybiera się w `platformio.ini`, potem trzeba skompilować ponownie:
+
+```ini
+custom_language = PL    ; PL (domyślnie) albo EN
+```
+
+Wszystkie teksty są w `src/lang/` – jeden plik na język (`lang_pl.h`, `lang_en.h`).
+Nowy język: skopiuj `lang_en.h` do `lang_xx.h`, przetłumacz teksty (zostaw wszystkie nazwy `TXT_`
+i znaczniki `%` w tej samej kolejności), dopisz jedną linię `#elif` w `src/lang/Lang.h` i ustaw
+`custom_language = XX`. Napisy ekranowe mogą używać tylko A–Z, 0–9, spacji i `: - . ! /` (font 5×7),
+teksty konsoli tylko ASCII (bez polskich znaków).
+
 ### Konfiguracja
 
 Otwórz konsolę (`pio device monitor`) i wpisz **`config`**. Kreator pyta po kolei o:
@@ -353,7 +381,7 @@ Otwórz konsolę (`pio device monitor`) i wpisz **`config`**. Kreator pyta po ko
    poprawnie. Jeśli telewizor ma tryb obrazu 4:3, najprościej użyć jego
 9. kolor ramki (z listy albo `RRGGBB`)
 
-Każdy krok to lista numerowana, `<- teraz` oznacza obecne ustawienie; **Enter** zostawia je bez
+Każdy krok to lista numerowana, `<- teraz` oznacza obecne ustawienie (`<- current` w wersji angielskiej); **Enter** zostawia je bez
 zmian, **`q`** przerywa. Na końcu: 1) zapisz i zastosuj, 2) zastosuj bez zapisu, 3) anuluj.
 
 Zapisane ustawienia są wczytywane po włączeniu i wypisywane w konsoli; `show` pokazuje je w każdej chwili.
@@ -435,7 +463,9 @@ src/
   Settings.*               ustawienia w LittleFS (/lcd.bin, /hdmi.bin)
   Backlight.*              pomiar wypełnienia pinu LED (licznik PWM)
   test/                    test pętli, demo, nadajnik SPI udający biblioteki LCD
+  lang/                    teksty w każdym języku (Lang.h wybiera lang_pl.h / lang_en.h)
 tools/pioasm.py            generuje *.pio.h przed kompilacją
+tools/lang.py              zamienia custom_language z platformio.ini na define
 ```
 
 Najważniejsze: obiekt HDMI powstaje przed przechwytywaniem SPI (biblioteka zajmuje kanały DMA 0–2);

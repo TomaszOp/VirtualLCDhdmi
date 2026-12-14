@@ -9,11 +9,12 @@
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "hardware/pwm.h"
+#include "lang/Lang.h"
 
 bool Backlight::begin(int pin) {
     if (pin < 0) return false;
     if (pwm_gpio_to_channel(pin) != PWM_CHAN_B) {
-        Serial.printf("[led] GP%d nie jest kanalem B PWM - wybierz nieparzysty GPIO\n", pin);
+        Serial.printf(TXT_LED_NOT_CHANNEL_B, pin);
         return false;
     }
     pin_ = pin;
@@ -25,7 +26,7 @@ bool Backlight::begin(int pin) {
     pwm_config_set_clkdiv_int(&c, kClkDiv);
     pwm_init(slice_, &c, true);
     windowStartUs_ = time_us_32();
-    Serial.printf("[led] Pin LED: GP%d (PWM %u)\n", pin, slice_);
+    Serial.printf(TXT_LED_PIN, pin, slice_);
     return true;
 }
 

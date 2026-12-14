@@ -13,6 +13,7 @@
 
 #include "VirtualLcd.h"
 #include "test/Font5x7.h"
+#include "lang/Lang.h"
 
 namespace {
 
@@ -370,7 +371,7 @@ void HdmiOutput::poll() {
         if (s_zoom) {
             s_zoom = false;
             s_settingsChanged = true;
-            Serial.println("\n[hdmi] Powiekszenie 1,33 wylaczone - linia trwala za dlugo (sygnal HDMI by sie zrywal).");
+            Serial.println(TXT_HDMI_ZOOM_OFF);
         }
     }
     uint32_t seq = s_lcd->driverSeq();

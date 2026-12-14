@@ -14,6 +14,7 @@
 #include <stdlib.h>
 
 #include "VirtualLcd.h"
+#include "lang/Lang.h"
 
 namespace {
 
@@ -74,11 +75,11 @@ void DemoSender::run() {
     bandH_ = kBandBytes / (clockSize_ * 2);
     if (bandH_ > clockSize_) bandH_ = clockSize_;
     if (!LoopbackTester::checkWires(pins_, capturePins_, log_)) {
-        log_.log("KONIEC: popraw polaczenia");
+        log_.log(TXT_TEST_FIX_WIRING);
         return;
     }
     if (!lcd_.selectDriver(p.driver, panel.name)) {
-        log_.log("BLAD: brak sterownika %s", p.driver);
+        log_.log(TXT_DEMO_NO_DRIVER, p.driver);
         return;
     }
     // Only one band of the sprite is in memory (max kBandBytes) - fits next to the ILI9488 300 KB frame buffer.
@@ -86,7 +87,7 @@ void DemoSender::run() {
     sprite_ = (uint16_t*)malloc((size_t)clockSize_ * bandH_ * 2);
     uint32_t actualHz = sprite_ ? master_.open(pins_, clockMhz_ * 1000000) : 0;
     if (!actualHz) {
-        log_.log("BLAD: brak pamieci albo SPI nie wystartowal");
+        log_.log(TXT_DEMO_START_FAILED);
         free(sprite_);
         sprite_ = nullptr;
         return;
@@ -116,10 +117,11 @@ void DemoSender::run() {
 
     VirtualLcdStatus s = lcd_.status();
     uint32_t received = s.capture.bytes - before.capture.bytes;
-    log_.log("Bajty: wyslane %lu, odebrane %lu%s, ekran %s, przepelnienia %lu", (unsigned long)sent,
-             (unsigned long)received, received == sent ? " (zgodne)" : " (ROZNICA)", s.displayOn ? "wl." : "WYL.",
+    log_.log(TXT_DEMO_BYTES, (unsigned long)sent, (unsigned long)received,
+             received == sent ? TXT_DEMO_BYTES_MATCH : TXT_DEMO_BYTES_DIFF,
+             s.displayOn ? TXT_TEST_SCREEN_ON : TXT_TEST_SCREEN_OFF,
              (unsigned long)(s.capture.overruns - before.capture.overruns));
-    log_.log("KONIEC demo");
+    log_.log(TXT_DEMO_END);
 }
 
 // --- 1. prostokaty ---
@@ -145,7 +147,7 @@ void DemoSender::rectangles(const LcdProfile& p) {
         }
         SpiLcdMaster::waitMs(25);  // zeby na stronie bylo widac, jak sie pojawiaja
     }
-    log_.log("1. prostokaty: %d w %lu ms", count, (unsigned long)((time_us_64() - t0) / 1000));
+    log_.log(TXT_DEMO_RECTS_LOG, count, (unsigned long)((time_us_64() - t0) / 1000));
 }
 
 // --- 2. napisy ---
@@ -172,17 +174,17 @@ void DemoSender::texts(const LcdProfile& p, uint32_t clockMhz) {
         const char* text;
         uint16_t color;
     };
-    static const Item items[] = {{"CZERWONY", RED},      {"ZIELONY", GREEN}, {"NIEBIESKI", BLUE},
-                                 {"ZOLTY", YELLOW},      {"FIOLETOWY", MAGENTA}, {"POMARANCZOWY", ORANGE},
-                                 {"BIALY", WHITE}};
+    static const Item items[] = {{TXT_LCD_RED, RED},       {TXT_LCD_GREEN, GREEN},    {TXT_LCD_BLUE, BLUE},
+                                 {TXT_LCD_YELLOW, YELLOW}, {TXT_LCD_PURPLE, MAGENTA}, {TXT_LCD_ORANGE, ORANGE},
+                                 {TXT_LCD_WHITE, WHITE}};
     uint16_t y = 84;
     for (const auto& it : items) {
         center(y, it.text, 2, it.color, NAVY);
         y += 24;
     }
-    center(y + 6, "MALY TEKST 5X7: 0123456789", 1, GRAY, NAVY);
-    center(y + 22, "ODWROCONE KOLORY", 2, NAVY, WHITE);
-    log_.log("2. napisy w %lu ms", (unsigned long)((time_us_64() - t0) / 1000));
+    center(y + 6, TXT_LCD_SMALL_TEXT, 1, GRAY, NAVY);
+    center(y + 22, TXT_LCD_INVERTED, 2, NAVY, WHITE);
+    log_.log(TXT_DEMO_TEXTS_LOG, (unsigned long)((time_us_64() - t0) / 1000));
 }
 
 void DemoSender::drawText(uint16_t x, uint16_t y, const char* text, uint8_t size, uint16_t fg, uint16_t bg) {
@@ -209,7 +211,7 @@ size_t DemoSender::strlenSafe(const char* s) { return s ? strlen(s) : 0; }
 void DemoSender::clock(const LcdProfile& p) {
     master_.fillRect(0, 0, W_, H_, BLACK);
     const uint16_t sx = (W_ - clockSize_) / 2, sy = 40;
-    drawText((W_ - textWidth("ZEGAR", 2)) / 2, 10, "ZEGAR", 2, WHITE, BLACK);
+    drawText((W_ - textWidth(TXT_LCD_CLOCK, 2)) / 2, 10, TXT_LCD_CLOCK, 2, WHITE, BLACK);
     uint8_t timeSize = 3;
     while (timeSize > 1 && textWidth("00:00:00", timeSize) > W_) timeSize--;
 
@@ -242,7 +244,7 @@ void DemoSender::clock(const LcdProfile& p) {
         frames++;
         SpiLcdMaster::idle();  // strona dostaje klatki zegara na biezaco
     }
-    log_.log("3. zegar: %d klatek w 5 s (%d.%d fps)", frames, frames / 5, frames * 2 % 10);
+    log_.log(TXT_DEMO_CLOCK_LOG, frames, frames / 5, frames * 2 % 10);
 }
 
 void DemoSender::renderClockFace(float hours, float minutes, float seconds) {

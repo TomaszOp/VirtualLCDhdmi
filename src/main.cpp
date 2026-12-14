@@ -10,6 +10,7 @@
 #include "VirtualLcd.h"
 #include "console/SerialConsole.h"
 #include "hdmi/HdmiOutput.h"
+#include "lang/Lang.h"
 
 // Emulator input pins (Feather: A0-A3, D24).
 // Piny wejsciowe emulatora (Feather: A0-A3, D24).
@@ -68,10 +69,10 @@ void setup() {
 
     bool saved = Settings::loadLcd(s_lcdSettings);
     saved = Settings::loadHdmi(s_hdmiSettings) && saved;
-    Serial.println(saved ? "[main] Ustawienia odczytane z flasha" : "[main] Brak zapisanych ustawien - domyslne (\"config\")");
+    Serial.println(saved ? TXT_MAIN_SETTINGS_LOADED : TXT_MAIN_SETTINGS_DEFAULT);
 
     // Obiekt HDMI przed przechwytywaniem SPI: biblioteka zajmuje kanaly DMA 0-2.
-    if (!HdmiOutput::create(s_hdmiSettings.mode)) Serial.println("[main] Brak pamieci na HDMI");
+    if (!HdmiOutput::create(s_hdmiSettings.mode)) Serial.println(TXT_MAIN_NO_HDMI_MEMORY);
 
     VirtualLcdConfig config = {};
     config.pins = kPins;
@@ -80,7 +81,7 @@ void setup() {
     config.backlightPin = kBacklightPin;
     config.ignoreBacklight = s_lcdSettings.ignoreBacklight;
     config.loopbackPins = kLoopbackPins;
-    if (!s_lcd.beginCore0(config)) Serial.println("[main] Start VirtualLcd nie powiodl sie");
+    if (!s_lcd.beginCore0(config)) Serial.println(TXT_MAIN_VLCD_FAILED);
 
     HdmiOutput::setRotation(s_lcdSettings.rotation);
     HdmiOutput::setScale(s_lcdSettings.scale);
@@ -91,10 +92,10 @@ void setup() {
     SerialConsole::buildSplash(s_lcdSettings, s_hdmiSettings, saved);
     HdmiOutput::setWaiting(true);
     if (HdmiOutput::begin(s_lcd))
-        Serial.printf("[main] HDMI %ux480, zegar %lu MHz\n", HdmiOutput::width(),
+        Serial.printf(TXT_MAIN_HDMI_STARTED, HdmiOutput::width(),
                       (unsigned long)(rp2040.f_cpu() / 1000000));
     else
-        Serial.println("[main] HDMI nie wystartowalo");
+        Serial.println(TXT_MAIN_HDMI_FAILED);
 
     // During tests (loopback, demo) core 0 is busy sending - keep the console and HDMI updated meanwhile
     // (HdmiOutput::poll ends the boot screen and follows the controller change made by the test).
@@ -123,7 +124,7 @@ void loop() {
 // Start rdzenia 1: czeka na rdzen 0, potem startuje przechwytywanie SPI.
 void setup1() {
     while (!s_core0Ready) delay(1);
-    if (!s_lcd.beginCore1()) Serial.println("[main] Przechwytywanie SPI nie wystartowalo");
+    if (!s_lcd.beginCore1()) Serial.println(TXT_MAIN_CAPTURE_FAILED);
 }
 
 // Core 1 loop: SPI decoding only.

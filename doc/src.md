@@ -109,7 +109,7 @@ HDMI through Adafruit DVI HSTX in `DVHSTXScanline` mode – no 640×480 frame bu
 | `begin(lcd)` | starts HSTX with the line callback on the current core (0) |
 | `setRotation/setScale/setBorder/setZoom/setAspect` | view settings, applied by `poll()`; `setZoom` = zoom 1.33 (image ×4/3 in both axes, skipped when it does not fit); `setAspect` = 16:9 correction (image ×3/4 horizontally). Non-integer factors use nearest neighbour with a 16.16 step (`xStep`/`yStep`) |
 | `poll()` | core 0: on controller/panel/settings/display-on/inversion change recomputes the `Geometry` (start pointer, X/Y steps for rotation, scale, offsets) into the inactive copy and swaps the pointer; ends the boot screen on the first SPI bytes |
-| `splashClear/splashText/setWaiting/waiting` | boot screen "CZEKAM NA SYGNAL": 1-bit 320×120 bitmap shown 2×, Font5x7 text |
+| `splashClear/splashText/setWaiting/waiting` | boot screen "CZEKAM NA SYGNAL" / "WAITING FOR SIGNAL": 1-bit 320×120 bitmap shown 2×, Font5x7 text |
 | `width/height/frameCount/activeScale/activeZoom/takeMaxLineUs` | information for `status` |
 | `drawLine` (internal, RAM, interrupt) | builds one output line: border, pixels read along the rotated row with integer scaling (32-bit writes), XOR for inversion; repeats the cached line when scale ≥ 2; measures the time with SysTick |
 
@@ -132,12 +132,32 @@ on a copy of the settings; `wizardApply()` applies and optionally saves.
 | `TestLog.h/.cpp` | `TestLog`: one test at a time (`begin/end`), `log()` prints `[test] …` to the console and keeps the text |
 | `Font5x7.h` | 5×7 font (space, digits, A–Z, `: - . ! /`) – demo and the HDMI boot screen |
 
+### `src/lang/` – language versions
+
+Every text printed on the console or drawn on the screen is a `TXT_…` macro, so `printf` format
+checks and string-literal joining still work. The language is chosen at build time by
+`custom_language` in `platformio.ini` (`PL` default, `EN`).
+
+| File | Contents |
+|---|---|
+| `Lang.h` | the only header the code includes; picks `lang_en.h` for `VLCD_LANG_EN`, otherwise `lang_pl.h`; `#error` for an unknown language |
+| `lang_pl.h` | Polish texts (default) |
+| `lang_en.h` | English texts |
+
+Groups of names: `TXT_MAIN_*`, `TXT_VLCD_*`, `TXT_CAPTURE_*` … (start-up and module messages),
+`TXT_HELP`, `TXT_CFG_*` (`show`), `TXT_WIZ_*` (`config` wizard), `TXT_CMD_*` (command replies),
+`TXT_STATUS_*`, `TXT_TEST_*` / `TXT_DEMO_*` (`[test]` log), `TXT_SPLASH_*` (HDMI boot screen),
+`TXT_LCD_*` (demo texts drawn on the LCD). Screen texts may use only the 5×7 font characters;
+console texts only ASCII. Adding a language: copy `lang_en.h` to `lang_xx.h`, translate, add one
+`#elif` line in `Lang.h`, set `custom_language = XX`.
+
 ### Other files
 
 | File | Contents |
 |---|---|
-| `platformio.ini` | board, arduino-pico core, `f_cpu = 150 MHz` (library requirement), LittleFS 64 KB, library dependency, pioasm script |
+| `platformio.ini` | board, arduino-pico core, `f_cpu = 150 MHz` (library requirement), LittleFS 64 KB, `custom_language` (PL/EN), library dependency, pioasm and lang scripts |
 | `tools/pioasm.py` | pre-build script: regenerates `*.pio.h` from `*.pio` when changed |
+| `tools/lang.py` | pre-build script: reads `custom_language`, checks that `src/lang/lang_xx.h` exists, adds the defines `VLCD_LANG_SET` and `VLCD_LANG_XX` |
 | `doc/projektHdmi.md` | design notes and plan (Polish) |
 
 ---
@@ -270,9 +290,29 @@ kopii ustawień; `wizardApply()` stosuje je i opcjonalnie zapisuje.
 | `TestLog.h/.cpp` | `TestLog`: jeden test naraz (`begin/end`), `log()` wypisuje `[test] …` w konsoli i zapamiętuje tekst |
 | `Font5x7.h` | font 5×7 (spacja, cyfry, A–Z, `: - . ! /`) – demo i ekran startowy HDMI |
 
+### `src/lang/` – wersje językowe
+
+Każdy tekst wypisywany w konsoli albo rysowany na ekranie to makro `TXT_…`, dzięki czemu nadal
+działa sprawdzanie formatu `printf` i sklejanie literałów. Język wybiera się przy kompilacji
+parametrem `custom_language` w `platformio.ini` (`PL` domyślnie, `EN`).
+
+| Plik | Zawartość |
+|---|---|
+| `Lang.h` | jedyny nagłówek dołączany przez kod; wybiera `lang_en.h` przy `VLCD_LANG_EN`, w przeciwnym razie `lang_pl.h`; `#error` dla nieznanego języka |
+| `lang_pl.h` | teksty po polsku (domyślne) |
+| `lang_en.h` | teksty po angielsku |
+
+Grupy nazw: `TXT_MAIN_*`, `TXT_VLCD_*`, `TXT_CAPTURE_*` … (komunikaty startu i modułów),
+`TXT_HELP`, `TXT_CFG_*` (`show`), `TXT_WIZ_*` (kreator `config`), `TXT_CMD_*` (odpowiedzi komend),
+`TXT_STATUS_*`, `TXT_TEST_*` / `TXT_DEMO_*` (log `[test]`), `TXT_SPLASH_*` (ekran startowy HDMI),
+`TXT_LCD_*` (napisy demo rysowane na LCD). Napisy ekranowe tylko znakami fontu 5×7, teksty konsoli
+tylko ASCII. Nowy język: skopiować `lang_en.h` do `lang_xx.h`, przetłumaczyć, dopisać jedną linię
+`#elif` w `Lang.h`, ustawić `custom_language = XX`.
+
 ### Pozostałe pliki
 
 | Plik | Zawartość |
 |---|---|
-| `platformio.ini` | płytka, rdzeń arduino-pico, `f_cpu = 150 MHz` (wymóg biblioteki), LittleFS 64 KB, zależność biblioteki, skrypt pioasm |
+| `platformio.ini` | płytka, rdzeń arduino-pico, `f_cpu = 150 MHz` (wymóg biblioteki), LittleFS 64 KB, `custom_language` (PL/EN), zależność biblioteki, skrypty pioasm i lang |
 | `tools/pioasm.py` | skrypt przed kompilacją: generuje `*.pio.h` z `*.pio`, gdy się zmienił |
+| `tools/lang.py` | skrypt przed kompilacją: czyta `custom_language`, sprawdza, czy jest `src/lang/lang_xx.h`, dodaje define `VLCD_LANG_SET` i `VLCD_LANG_XX` |

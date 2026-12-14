@@ -6,6 +6,7 @@
 
 #include <Arduino.h>
 #include <stdlib.h>
+#include "lang/Lang.h"
 
 FrameBuffer::FrameBuffer() { critical_section_init(&lock_); }
 
@@ -16,7 +17,7 @@ bool FrameBuffer::reserve(size_t pixels) {
     end();
     pixels_ = (uint16_t*)malloc(pixels * sizeof(uint16_t));
     if (!pixels_) {
-        Serial.printf("[fb] Brak pamieci na bufor %u B\n", (unsigned)(pixels * sizeof(uint16_t)));
+        Serial.printf(TXT_FB_NO_MEMORY, (unsigned)(pixels * sizeof(uint16_t)));
         return false;
     }
     capacity_ = pixels;

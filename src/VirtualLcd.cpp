@@ -16,6 +16,7 @@
 #include "drivers/St7735SDriver.h"
 #include "drivers/St7789Driver.h"
 #include "drivers/St7796Driver.h"
+#include "lang/Lang.h"
 
 namespace {
 
@@ -163,11 +164,11 @@ bool VirtualLcd::selectDriverLocked(const char* name, const char* resolution) {
         driverSeq_ = driverSeq_ + 1;
         __dmb();
         frameBusy_ = false;
-        Serial.printf("[vlcd] Sterownik %s, panel %s (okno %u,%u w pamieci %ux%u)\n", entry.name, panel->name,
+        Serial.printf(TXT_VLCD_DRIVER, entry.name, panel->name,
                       panel->x, panel->y, frameBuffer_.width(), frameBuffer_.height());
         return true;
     }
-    Serial.printf("[vlcd] Nieznany sterownik: %s\n", name);
+    Serial.printf(TXT_VLCD_UNKNOWN_DRIVER, name);
     return false;
 }
 
@@ -191,7 +192,7 @@ bool VirtualLcd::request(Request r, const char* driverName) {
     while (request_ != Request::None) {
         if (millis() - start > 2000) {
             request_ = Request::None;
-            Serial.println("[vlcd] Rdzen 1 nie obsluzyl zlecenia");
+            Serial.println(TXT_VLCD_CORE1_TIMEOUT);
             return false;
         }
         tight_loop_contents();
