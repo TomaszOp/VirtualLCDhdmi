@@ -15,6 +15,7 @@
 #include "drivers/St7735RDriver.h"
 #include "drivers/St7735SDriver.h"
 #include "drivers/St7789Driver.h"
+#include "drivers/St7796Driver.h"
 
 namespace {
 
@@ -42,6 +43,8 @@ const DriverEntry kDrivers[] = {
      countOf(Ili9341Driver::kPanels)},
     {Ili9488Driver::kName, []() -> LcdDriver* { return new Ili9488Driver(); }, Ili9488Driver::kPanels,
      countOf(Ili9488Driver::kPanels)},
+    {St7796Driver::kName, []() -> LcdDriver* { return new St7796Driver(); }, St7796Driver::kPanels,
+     countOf(St7796Driver::kPanels)},
     {St7789Driver::kName, []() -> LcdDriver* { return new St7789Driver(); }, St7789Driver::kPanels,
      countOf(St7789Driver::kPanels)},
     {Gc9a01Driver::kName, []() -> LcdDriver* { return new Gc9a01Driver(); }, Gc9a01Driver::kPanels,

@@ -13,6 +13,7 @@
 #include "drivers/Gc9a01Driver.h"
 #include "drivers/Ili9341Driver.h"
 #include "drivers/Ili9488Driver.h"
+#include "drivers/St7796Driver.h"
 #include "drivers/St7735Driver.h"
 #include "drivers/St7735RDriver.h"
 #include "drivers/St7735SDriver.h"
@@ -64,6 +65,28 @@ static const LcdInitCmd kIli9488Init[] = {
     {0xE9, 1, {0x00}, 0},                                // Set Image Function
     {0xF7, 4, {0xA9, 0x51, 0x2C, 0x82}, 0},              // Adjust Control 3
     {0x11, 0, {}, 120},                                  // SLPOUT
+    {0x29, 0, {}, 25},                                   // DISPON
+};
+
+// ST7796 init sequence as in TFT_eSPI (ST7796_Init.h): 16-bit colour (COLMOD 0x55), MADCTL = MX | BGR.
+// Sekwencja startowa ST7796 jak w TFT_eSPI (ST7796_Init.h): kolor 16 bit (COLMOD 0x55), MADCTL = MX | BGR.
+static const LcdInitCmd kSt7796Init[] = {
+    {0x01, 0, {}, 120},                                  // SWRESET
+    {0x11, 0, {}, 120},                                  // SLPOUT
+    {0xF0, 1, {0xC3}, 0},                                // Command Set Control - odblokowanie / unlock 1
+    {0xF0, 1, {0x96}, 0},                                // unlock 2
+    {0x36, 1, {0x48}, 0},                                // MADCTL = MX | BGR
+    {0x3A, 1, {0x55}, 0},                                // COLMOD 16 bit
+    {0xB4, 1, {0x01}, 0},                                // Inversion Control (1-dot)
+    {0xB6, 3, {0x80, 0x02, 0x3B}, 0},                    // DFUNCTR
+    {0xE8, 8, {0x40, 0x8A, 0x00, 0x00, 0x29, 0x19, 0xA5, 0x33}, 0},  // Display Output Ctrl Adjust
+    {0xC1, 1, {0x06}, 0},                                // Power Control 2
+    {0xC2, 1, {0xA7}, 0},                                // Power Control 3
+    {0xC5, 1, {0x18}, 120},                              // VCOM
+    {0xE0, 14, {0xF0, 0x09, 0x0B, 0x06, 0x04, 0x15, 0x2F, 0x54, 0x42, 0x3C, 0x17, 0x14, 0x18, 0x1B}, 0},
+    {0xE1, 14, {0xE0, 0x09, 0x0B, 0x06, 0x04, 0x03, 0x2B, 0x43, 0x42, 0x3B, 0x16, 0x14, 0x17, 0x1B}, 120},
+    {0xF0, 1, {0x3C}, 0},                                // lock 1
+    {0xF0, 1, {0x69}, 120},                              // lock 2
     {0x29, 0, {}, 25},                                   // DISPON
 };
 
@@ -185,6 +208,7 @@ static const LcdProfile kProfiles[] = {
     {St7735Driver::kName, kSt7735Init, sizeof(kSt7735Init) / sizeof(LcdInitCmd), 132, 162, 0xC8, 0xA8},
     {St7735RDriver::kName, kSt7735RInit, sizeof(kSt7735RInit) / sizeof(LcdInitCmd), 132, 162, 0xC8, 0xA8},
     {Ili9488Driver::kName, kIli9488Init, sizeof(kIli9488Init) / sizeof(LcdInitCmd), 320, 480, 0x48, 0x28, 3},
+    {St7796Driver::kName, kSt7796Init, sizeof(kSt7796Init) / sizeof(LcdInitCmd), 320, 480, 0x48, 0x28},
     {St7735SDriver::kName, kSt7735SInit, sizeof(kSt7735SInit) / sizeof(LcdInitCmd), 132, 162, 0xC8, 0xA8},
 };
 

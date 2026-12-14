@@ -93,6 +93,7 @@ struct size – a different struct version means defaults). `loadLcd/saveLcd/loa
 | `MipiDcsDriver.h/.cpp` | `MipiDcsDriver` – common MIPI DCS logic: SWRESET, SLPIN/OUT, INVON/OFF, DISPON/OFF, CASET/RASET window, RAMWR/RAMWRC pixel writes with auto-increment, MADCTL (MY/MX/MV/BGR + panel mirror), COLMOD 16/18 bit (18 bit converted to RGB565), `PanelTraits`; helpers `onParam` (hook for vendor commands), `setScanMirror`, `send`, `testFillRect`, `testPattern` |
 | `Ili9341Driver.h` | ILI9341 240×320, BGR, mirror X; handles `0xB6` SS/GS scan direction (LovyanGFX) |
 | `Ili9488Driver.h` | ILI9488 320×480, 18-bit colour over SPI (3 bytes/pixel), BGR, mirror X, `0xB6` as ILI9341; frame buffer 300 KB |
+| `St7796Driver.h` | ST7796/ST7796S 320×480, 16-bit (COLMOD 0x55, TFT_eSPI) or 18-bit colour, BGR, mirror X, `0xB6` as ILI9341; vendor commands (`0xF0`, `0xE8`, gamma) ignored; same 300 KB buffer as ILI9488 |
 | `St7789Driver.h` | ST7789 240×320 memory, IPS (inverted), panels 240×320 … 76×284 with window offsets |
 | `Gc9a01Driver.h` | GC9A01 240×240 round, BGR, mirror X, IPS, `0xB6` as ILI9341 |
 | `St7735Base.h` | common ST7735: memory 132×162, mirror X+Y, panels 128×160, 128×128, 80×160 (per-panel BGR/IPS) |
@@ -125,7 +126,7 @@ on a copy of the settings; `wizardApply()` applies and optionally saves.
 
 | File | Contents |
 |---|---|
-| `SpiLcdMaster.h/.cpp` | `LoopbackPins`, `LcdInitCmd`, `LcdProfile` (init sequences copied from Adafruit libraries + MADCTL for rotation 0/1, `kProfiles[]`, `bytesPerPixel` 2/3), `SpiLcdMaster` – hardware SPI master imitating an LCD library: `open/close`, `hardwareReset`, `init`, `command`, `data`, `window`, `fillRect`, `pushPixels`, `pushImage`; `setIdleHook/idle/waitMs` keep the console alive during tests |
+| `SpiLcdMaster.h/.cpp` | `LoopbackPins`, `LcdInitCmd`, `LcdProfile` (init sequences copied from Adafruit libraries / TFT_eSPI for ILI9488 and ST7796 + MADCTL for rotation 0/1, `kProfiles[]`, `bytesPerPixel` 2/3), `SpiLcdMaster` – hardware SPI master imitating an LCD library: `open/close`, `hardwareReset`, `init`, `command`, `data`, `window`, `fillRect`, `pushPixels`, `pushImage`; `setIdleHook/idle/waitMs` keep the console alive during tests |
 | `LoopbackTester.h/.cpp` | `LoopbackTester`: `checkWires()` toggles each wire and checks the input; `start("DRV[/RES][@MHz]"\|"all")`, `runPending()` sends a known image at 10/20/40 MHz, then `verify()` compares the frame buffer pixel by pixel, checks rotation (MADCTL), byte count, display state |
 | `DemoSender.h/.cpp` | `DemoSender`: animated demo over the self-test wiring – random rectangles, coloured texts, a 5 s sprite clock (like TFT_eSPI sprites) |
 | `TestLog.h/.cpp` | `TestLog`: one test at a time (`begin/end`), `log()` prints `[test] …` to the console and keeps the text |
@@ -230,6 +231,7 @@ tryb 640/720, kolor ramki, powiększenie 1,33, korekta proporcji 16:9.
 | `MipiDcsDriver.h/.cpp` | `MipiDcsDriver` – wspólna logika MIPI DCS: SWRESET, SLPIN/OUT, INVON/OFF, DISPON/OFF, okno CASET/RASET, zapis pikseli RAMWR/RAMWRC z autoinkrementacją, MADCTL (MY/MX/MV/BGR + lustro panelu), COLMOD 16/18 bit (18 bit zamieniane na RGB565), `PanelTraits`; pomocnicze `onParam` (miejsce na komendy producenta), `setScanMirror`, `send`, `testFillRect`, `testPattern` |
 | `Ili9341Driver.h` | ILI9341 240×320, BGR, lustro X; obsługa `0xB6` SS/GS – kierunek skanowania (LovyanGFX) |
 | `Ili9488Driver.h` | ILI9488 320×480, kolor 18 bit po SPI (3 bajty/piksel), BGR, lustro X, `0xB6` jak ILI9341; bufor obrazu 300 KB |
+| `St7796Driver.h` | ST7796/ST7796S 320×480, kolor 16 bit (COLMOD 0x55, TFT_eSPI) albo 18 bit, BGR, lustro X, `0xB6` jak ILI9341; komendy producenta (`0xF0`, `0xE8`, gamma) pomijane; ten sam bufor 300 KB co ILI9488 |
 | `St7789Driver.h` | ST7789, pamięć 240×320, IPS (odwrócone kolory), panele 240×320 … 76×284 z przesunięciem okna |
 | `Gc9a01Driver.h` | GC9A01 240×240 okrągły, BGR, lustro X, IPS, `0xB6` jak ILI9341 |
 | `St7735Base.h` | wspólny ST7735: pamięć 132×162, lustro X+Y, panele 128×160, 128×128, 80×160 (BGR/IPS wg panelu) |
@@ -262,7 +264,7 @@ kopii ustawień; `wizardApply()` stosuje je i opcjonalnie zapisuje.
 
 | Plik | Zawartość |
 |---|---|
-| `SpiLcdMaster.h/.cpp` | `LoopbackPins`, `LcdInitCmd`, `LcdProfile` (sekwencje startowe skopiowane z bibliotek Adafruit + MADCTL dla rotacji 0/1, `kProfiles[]`, `bytesPerPixel` 2/3), `SpiLcdMaster` – sprzętowe SPI master udające bibliotekę LCD: `open/close`, `hardwareReset`, `init`, `command`, `data`, `window`, `fillRect`, `pushPixels`, `pushImage`; `setIdleHook/idle/waitMs` utrzymują konsolę w czasie testów |
+| `SpiLcdMaster.h/.cpp` | `LoopbackPins`, `LcdInitCmd`, `LcdProfile` (sekwencje startowe skopiowane z bibliotek Adafruit / TFT_eSPI dla ILI9488 i ST7796 + MADCTL dla rotacji 0/1, `kProfiles[]`, `bytesPerPixel` 2/3), `SpiLcdMaster` – sprzętowe SPI master udające bibliotekę LCD: `open/close`, `hardwareReset`, `init`, `command`, `data`, `window`, `fillRect`, `pushPixels`, `pushImage`; `setIdleHook/idle/waitMs` utrzymują konsolę w czasie testów |
 | `LoopbackTester.h/.cpp` | `LoopbackTester`: `checkWires()` przełącza każdy przewód i sprawdza wejście; `start("STER[/ROZDZ][@MHz]"\|"all")`, `runPending()` wysyła znany obraz przy 10/20/40 MHz, potem `verify()` porównuje bufor piksel po pikselu, sprawdza obrót (MADCTL), liczbę bajtów, stan ekranu |
 | `DemoSender.h/.cpp` | `DemoSender`: animowane demo przez przewody autotestu – losowe prostokąty, kolorowe napisy, zegar ze sprite przez 5 s (jak sprite w TFT_eSPI) |
 | `TestLog.h/.cpp` | `TestLog`: jeden test naraz (`begin/end`), `log()` wypisuje `[test] …` w konsoli i zapamiętuje tekst |
