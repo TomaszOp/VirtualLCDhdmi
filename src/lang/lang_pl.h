@@ -89,7 +89,8 @@
 #define TXT_SPLASH_LED_IGNORED "POMIJANY"
 #define TXT_SPLASH_LED_MEASURED "MIERZONY"
 #define TXT_SPLASH_WAITING "CZEKAM NA SYGNAL"
-#define TXT_SPLASH_PINS "MOSI-A0 DC-A1 SCK-A2 CS-A3 RST-D24 LED-D25"
+#define TXT_SPLASH_PINS "GPIO: MOSI-%d DC-%d SCK-%d CS-%d RST-%d"  // numery GPIO z include/Config.h
+#define TXT_SPLASH_PIN_LED " LED-%d"
 #define TXT_SPLASH_NOT_SAVED "BRAK ZAPISANYCH USTAWIEN - WPISZ CONFIG"
 
 // ---- menu na przyciskach (font 5x7: A-Z 0-9 spacja : - . ! /; pytania, zapis: do 26 znakow, reszta do 52) ----

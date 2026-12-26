@@ -122,7 +122,8 @@ USB serial console: echo, Backspace, prompt `> `. `poll()` reads characters, `ex
 commands (`status`, `drivers`, `driver`, `rot`, `scale`, `border`, `zoom`, `aspect`, `backlight`, `mode`, `save`,
 `pattern`, `test`, `demo`, `reboot`, `show`, `config`). The **`config` wizard** prints
 the questions and reads the answers; the questions themselves are in `ConfigWizard`.
-`printConfig()` prints settings (boot, `show`), `buildSplash()` fills the HDMI boot screen.
+`printConfig()` prints settings (boot, `show`), `buildSplash()` fills the HDMI boot screen
+(the pin line shows the GPIO numbers from `Config.h`).
 
 ## `src/ConfigWizard.h / .cpp` – class `ConfigWizard`
 

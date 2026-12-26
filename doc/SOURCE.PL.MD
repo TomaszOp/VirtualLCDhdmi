@@ -122,7 +122,8 @@ Konsola USB: echo, Backspace, znak zachęty `> `. `poll()` czyta znaki, `execute
 (`status`, `drivers`, `driver`, `rot`, `scale`, `border`, `zoom`, `aspect`, `backlight`, `mode`, `save`, `pattern`,
 `test`, `demo`, `reboot`, `show`, `config`). **Kreator `config`** wypisuje
 pytania i czyta odpowiedzi; same pytania są w `ConfigWizard`.
-`printConfig()` wypisuje ustawienia (start, `show`), `buildSplash()` wypełnia ekran startowy HDMI.
+`printConfig()` wypisuje ustawienia (start, `show`), `buildSplash()` wypełnia ekran startowy HDMI
+(linia z pinami pokazuje numery GPIO z `Config.h`).
 
 ## `src/ConfigWizard.h / .cpp` – klasa `ConfigWizard`
 

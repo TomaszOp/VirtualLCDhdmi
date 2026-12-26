@@ -110,7 +110,14 @@ void SerialConsole::buildSplash(const LcdSettings& lcd, const HdmiSettings& hdmi
 #if VLCD_BUTTONS
     HdmiOutput::splashText(9, TXT_MENU_OPEN_HINT, 0x8410, 1, true);
 #endif
-    HdmiOutput::splashText(10, TXT_SPLASH_PINS, 0x8410, 1, true);
+    // GPIO numbers from Config.h; the LED only when it is used.
+    // Numery GPIO z Config.h; LED tylko wtedy, gdy jest uzywany.
+    char buf[64];
+    int len = snprintf(buf, sizeof(buf), TXT_SPLASH_PINS, Config::kPinMosi, Config::kPinDc, Config::kPinSck,
+                       Config::kPinCs, Config::kPinRst);
+    if (Config::kPinBacklight >= 0 && len > 0 && len < (int)sizeof(buf))
+        snprintf(buf + len, sizeof(buf) - len, TXT_SPLASH_PIN_LED, Config::kPinBacklight);
+    HdmiOutput::splashText(10, buf, 0x8410, 1, true);
     if (!saved) HdmiOutput::splashText(11, TXT_SPLASH_NOT_SAVED, 0xFB00, 1, true);
 }
 
