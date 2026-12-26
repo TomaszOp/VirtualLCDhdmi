@@ -5,7 +5,7 @@
 ## Przepływ danych
 
 ```
-piny SPI (A0–A3) ──PIO──► pierścień DMA 32 KB ──► PioSpiCapture::poll (rdzeń 1)
+SPI (GPIO 26–29) ──PIO──► pierścień DMA 32 KB ──► PioSpiCapture::poll (rdzeń 1)
                                                     │ onCommand / onData / onReset
                                                     ▼
                                        VirtualLcd (SpiSink) ──► LcdDriver (MipiDcsDriver…)

@@ -2,7 +2,7 @@
 
 [English](README.md) · **Polski**
 
-Ekran LCD SPI na wyświetlaczu HDMI
+Pokaż obraz z dowolnego wyświetlacza LCD SPI na monitorze lub telewizorze HDMI
 
 ![Dowolny mikrokontroler → RP2350 → HDMI → TV](doc/img/diagram.svg)
 
@@ -17,6 +17,23 @@ Ekran LCD SPI na wyświetlaczu HDMI
   </tr>
 </table>
 
+**Film:** [VirtualLcd HDMI na YouTube](https://youtu.be/FLE7_xIxr7U)
+
+## Szybki start
+
+1. **Podłącz** piny LCD mikrokontrolera do płytki RP2350 (Adafruit Feather RP2350 HSTX), a płytkę do telewizora przez HDMI:
+   MOSI → A0, D/C → A1, SCK → A2, CS → A3, RST → D24, GND → GND. Sygnały muszą mieć 3,3 V.
+   Szczegóły: [Podłączenie](#podłączenie-płytka-wzorcowa).
+2. **Wgraj** program do RP2350: otwórz projekt w PlatformIO i uruchom `pio run -t upload`. Na telewizorze pojawi się
+   „WAITING FOR SIGNAL” (w polskiej wersji językowej „CZEKAM NA SYGNAL”).
+   Szczegóły: [Kompilacja i wgrywanie](#kompilacja-i-wgrywanie).
+3. **Wybierz sterownik** i rozdzielczość, takie same jak w Twoim programie: wpisz `config` w konsoli
+   (`pio device monitor`) i zapisz albo przytrzymaj przycisk OK przez 1 sekundę, jeśli podłączyłeś przyciski.
+   Szczegóły: [Konfiguracja](#konfiguracja).
+4. **Zrestartuj mikrokontroler** – obraz z jego LCD pojawi się na telewizorze.
+
+Coś nie działa? Zobacz [Rozwiązywanie problemów](#rozwiązywanie-problemów).
+
 ## Co robi urządzenie
 
 VirtualLcd HDMI zamienia płytkę z **RP2350** w *wirtualny wyświetlacz SPI*.
@@ -28,7 +45,8 @@ program rysuje na swoim „LCD”, pojawia się na monitorze lub telewizorze prz
 - Emulowane sterowniki: **ILI9341** (240×320), **ILI9488** (320×480, kolor 18 bit), **ST7796** (320×480), **ST7789** (240×320, 240×280, 240×240, 172×320,
   170×320, 135×240, 76×284), **GC9A01** (240×240 okrągły), **ST7735 / ST7735R / ST7735S**
   (128×160, 128×128, 80×160).
-- SPI do 40 MHz, dekodowane przez PIO + DMA na rdzeniu 1; HDMI generuje blok HSTX RP2350 na
+- **SPI mode 0**, do 40 MHz; częstotliwości zegara nie trzeba ustawiać, emulator podąża za sygnałem SCK.
+  SPI jest dekodowane przez PIO + DMA na rdzeniu 1; HDMI generuje blok HSTX RP2350 na
   rdzeniu 0, bez bufora ramki 640×480 (każda linia składana na bieżąco).
 - HDMI 640×480@60 lub 720×480@60, skala całkowita 1–4× lub „dopasuj”, obrót 0/90/180/270,
   obraz wyśrodkowany z ramką w wybranym kolorze.
@@ -77,7 +95,7 @@ Co zmienić dla innej płytki:
 3. `src/hdmi/HdmiOutput.cpp` – `DVHSTX_PINOUT_DEFAULT` biorą z wariantu płytki, który definiuje piny
    HSTX (jak Feather). W innym przypadku podaj kolejność swojego złącza:
    `DVHSTXPinout{clk, d0, d1, d2}` (dodatni GPIO każdej pary, np. `{14, 18, 16, 12}` na Featherze).
-4. Pico 2 W też zadziała, ale ten projekt nie używa WiFi (wersja WWW: `../RpPico2`).
+4. Pico 2 W też zadziała, ale ten projekt nie używa WiFi.
 
 ## Podłączenie (płytka wzorcowa)
 
@@ -213,42 +231,60 @@ ILI9488 / ST7796 320×480 jest pokazywany w skali 1× (w pionie wypełnia wysoko
 | `reboot` | restart płytki |
 | `help` | lista komend |
 
+## Rozwiązywanie problemów
+
+Zacznij od konsoli: `status` pokazuje, czy dochodzą dane SPI, a `show` wypisuje ustawienia.
+
+**Brak obrazu HDMI (nie ma nawet ekranu startowego)**
+- Sprawdź kabel HDMI i adapter oraz czy monitor przyjmuje 640×480@60 albo 720×480@60.
+- Wypróbuj drugi tryb: `mode 720` (albo `mode 640`), `save`, `reboot`.
+- `status`: jeśli licznik klatek HDMI rośnie, płytka generuje sygnał – szukaj przyczyny w adapterze, kablu albo
+  monitorze. Na płytce innej niż Feather sprawdź też kolejność pinów HSTX (patrz [Sprzęt](#sprzęt)).
+
+**Ekran stoi na „CZEKAM NA SYGNAL” („WAITING FOR SIGNAL”)**
+- Nie doszedł żaden bajt SPI. Sprawdź SCK, CS i wspólną masę oraz czy program na mikrokontrolerze działa.
+- CS musi być podłączony: bez niego wejście jest nieaktywne. Jeśli program nie steruje pinem CS, połącz wejście CS
+  emulatora z GND.
+
+**Dane SPI dochodzą, ale widać tylko kolor ramki**
+- `on=0` w `status` oznacza, że sterownik nie dostał komend wybudzenia i włączenia ekranu. Biblioteka wysyła je tylko
+  przy starcie, więc **zrestartuj mikrokontroler** po restarcie RP2350 oraz po zmianie sterownika lub rozdzielczości.
+- Jeśli liczba komend SPI jest równa liczbie bajtów, prawdopodobnie nie jest podłączony D/C.
+
+**Złe kolory, obraz przesunięty, ucięty albo w lustrze**
+- Ustaw ten sam sterownik i rozdzielczość co w programie na mikrokontrolerze (`config` albo `driver NAZWA ROZDZ`),
+  potem zrestartuj mikrokontroler.
+- Czerwony zamieniony z niebieskim albo negatyw: wariant panelu w bibliotece (kolejność BGR/RGB, inwersja) różni się od emulowanego.
+  Sprawdź ustawienia biblioteki albo wybierz inny sterownik lub rozdzielczość.
+- Cały obraz obrócony: użyj `rot`.
+
+**Zakłócenia, przypadkowe piksele, rozsypany obraz**
+- Używaj **SPI mode 0**; inne tryby nie są obsługiwane. Niektóre biblioteki używają mode 3 dla modułów ST7789 bez pinu CS.
+- Skróć przewody, poprowadź przewód GND obok SCK, zmniejsz zegar SPI w programie.
+- Rosnące `smRestarts` w `status` to bajty urwane w połowie: zwykle zakłócenia na SCK lub CS.
+
+**W `status` rosną `overruns` albo `rxStalls`**
+- RP2350 nie nadąża i część danych przepada. Zmniejsz zegar SPI (obsługiwane jest do 40 MHz). Oba liczniki powinny zostać na 0.
+
+**Powiększenie ×1,33 nie działa albo samo się wyłącza**
+- Jest pomijane, gdy powiększony obraz się nie mieści; spróbuj `rot 90`. Wyłącza się też, z komunikatem w konsoli, gdy rysowanie
+  linii trwa za długo.
+
+**Przyciski nie reagują**
+- Menu otwiera się po przytrzymaniu **OK przez 1 sekundę**; GÓRA i DÓŁ działają tylko w otwartym menu.
+- Sprawdź `VLCD_BUTTONS 1` i piny w `include/Config.h` oraz czy każdy przycisk zwiera swój pin do GND. Menu zamyka się,
+  gdy w konsoli działa kreator `config`.
+
+**Wgrywanie się nie udaje**
+- Wejdź w bootloader ręcznie: przytrzymaj **BOOT**, naciśnij **RESET**, puść BOOT (patrz [Kompilacja i wgrywanie](#kompilacja-i-wgrywanie)).
+
+**Emulator czy przewody?** Odłącz mikrokontroler, podłącz [przewody autotestu](#podłączenie-płytka-wzorcowa)
+i wpisz `test all`. Test najpierw sprawdza każdy przewód, a potem porównuje odebrany obraz piksel po pikselu.
+Jeśli przejdzie, szukaj problemu w podłączeniu albo programie mikrokontrolera.
+
 ## Dodawanie kolejnych sterowników LCD
 
-Większość sterowników LCD na SPI (ILI9xxx, ST77xx, GC9xxx, HX8357…) mówi **MIPI DCS**: CASET/RASET
-ustawiają okno, RAMWR zapisuje piksele, MADCTL obrót/lustro/BGR, COLMOD głębię koloru (16 lub
-18 bit), INVON/INVOFF, SLPOUT/DISPON. Wszystko to obsługuje już `MipiDcsDriver`, więc nowy
-sterownik to zwykle jeden mały plik nagłówkowy.
-
-1. **Utwórz `src/drivers/XxxDriver.h`** – skopiuj najbliższy istniejący (np. `St7789Driver.h`):
-   - `kName` – nazwa w konsoli, kreatorze, zapisanych ustawieniach i profilach testu
-     (maks. 15 znaków);
-   - `kPanels[]` – rozmiary paneli z tym sterownikiem: `{"nazwa", szer, wys, x, y}`, gdzie `x, y`
-     to przesunięcie widocznego okna w pamięci sterownika (w bibliotekach colstart/rowstart).
-     Pierwszy wpis = domyślny. Pola opcjonalne: `round` (okrągła maska), `bgr`, `inverted`
-     (cechy konkretnej szyby, jak w ST7735);
-   - konstruktor przekazuje `PanelTraits` do `MipiDcsDriver`: rozmiar pamięci w orientacji natywnej
-     (`width`, `height`), `bgr` (panel BGR), `mirrorX`/`mirrorY` (panel zamontowany w lustrze –
-     porównaj z MADCTL, który Adafruit/TFT_eSPI wysyłają dla rotacji 0), `inverted` (panel IPS,
-     który potrzebuje INVON do normalnych kolorów);
-   - `testInit()` – minimalna sekwencja startowa + `testPattern(panel)` (komenda `pattern`).
-2. **Komendy producenta** – nieznane komendy i ich parametry są pomijane, co wystarcza dla gammy
-   i zasilania. Jeśli komenda zmienia obraz (np. ILI9341 `0xB6` – kierunek skanowania), nadpisz
-   `onParam(cmd, index, value)` i wywołaj `setScanMirror()` albo własną logikę (patrz `Ili9341Driver.h`).
-3. **Zarejestruj sterownik** w `src/VirtualLcd.cpp` – `#include` nagłówka i linia w `kDrivers[]`.
-   To wszystko dla konsoli: `drivers`, `driver`, kreator `config` i ekran startowy czytają tę listę.
-4. **Profil testu pętli** w `src/test/SpiLcdMaster.cpp` – sekwencja startowa skopiowana z popularnej
-   biblioteki (tablica `LcdInitCmd`: komenda, liczba parametrów, parametry, opóźnienie ms) i wpis
-   w `kProfiles[]` z rozmiarem pamięci i wartościami MADCTL, których biblioteka używa dla rotacji 0 i 1.
-   Bez profilu sterownik działa, tylko `test`/`demo` nie mogą do niego nadawać.
-5. **Pamięć** – bufor obrazu jest przydzielany raz, na największy sterownik z `kDrivers`
-   (`szer × wys × 2` bajty). 320×480 (ILI9488) = 300 KB mieści się w 520 KB SRAM
-   (zostaje ok. 70 KB sterty); większe panele się nie zmieszczą.
-6. **Kolor 18 bit** (COLMOD 0x66, 3 bajty na piksel – np. ILI9488 po SPI) `MipiDcsDriver` już
-   zamienia na RGB565 (także w szybkiej ścieżce); w profilu testu ustaw `bytesPerPixel = 3`.
-7. **Test**: kompilacja, potem `drivers` (czy jest na liście?), `driver XXX`, `pattern` (obraz na TV),
-   `test XXX` i `test XXX@40` na przewodach autotestu (0 błędnych pikseli, rotacja OK, liczba bajtów
-   OK), na końcu prawdziwy mikrokontroler z biblioteką. Obserwuj `status`: `overruns` musi zostać 0.
+Nowy sterownik to zwykle jeden mały plik nagłówkowy. Instrukcja krok po kroku: **[doc/NEW_LCD.PL.MD](doc/NEW_LCD.PL.MD)**.
 
 ## Opis kodu
 

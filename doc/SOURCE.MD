@@ -5,7 +5,7 @@
 ## Data flow
 
 ```
-SPI pins (A0–A3) ──PIO──► DMA ring 32 KB ──► PioSpiCapture::poll (core 1)
+SPI (GPIO 26–29) ──PIO──► DMA ring 32 KB ──► PioSpiCapture::poll (core 1)
                                                 │ onCommand / onData / onReset
                                                 ▼
                                    VirtualLcd (SpiSink) ──► LcdDriver (MipiDcsDriver…)
