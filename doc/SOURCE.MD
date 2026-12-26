@@ -27,6 +27,11 @@ the namespace `Config` the pins: `kButton…`, `kPin…` (emulator inputs, LED),
 `PinCheck.h` (included by `main.cpp`) checks them with `static_assert`: consecutive SPI pins, odd LED pin, button
 pins that exist, are free and different.
 
+## `include/Version.h` – version number
+
+`VLCD_VERSION` (SemVer, digits and dots only) – the only place with the number. `SerialConsole` shows it on the
+boot screen, in the greeting and in `status`. Change it for a release together with [CHANGELOG.md](../CHANGELOG.md).
+
 ## `src/main.cpp`
 
 Entry point (arduino-pico). Takes the pins from `include/Config.h` (`kPins`, `kLoopbackPins`) and holds the
@@ -123,7 +128,7 @@ commands (`status`, `drivers`, `driver`, `rot`, `scale`, `border`, `zoom`, `aspe
 `pattern`, `test`, `demo`, `reboot`, `show`, `config`). The **`config` wizard** prints
 the questions and reads the answers; the questions themselves are in `ConfigWizard`.
 `printConfig()` prints settings (boot, `show`), `buildSplash()` fills the HDMI boot screen
-(the pin line shows the GPIO numbers from `Config.h`).
+(version from `Version.h` under the title; the pin line shows the GPIO numbers from `Config.h`).
 
 ## `src/ConfigWizard.h / .cpp` – class `ConfigWizard`
 

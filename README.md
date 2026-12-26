@@ -94,7 +94,6 @@ What to change for another board:
 3. `src/hdmi/HdmiOutput.cpp` – `DVHSTX_PINOUT_DEFAULT` comes from board variants that define the
    HSTX pins (like the Feather). Otherwise pass your connector's order explicitly:
    `DVHSTXPinout{clk, d0, d1, d2}` (positive GPIO of each pair, e.g. `{14, 18, 16, 12}` on the Feather).
-4. A Pico 2 W can run it too, but this project does not use WiFi.
 
 ## Wiring (reference board)
 
@@ -115,6 +114,20 @@ GPIO11 → A0, GPIO10 → A1, GPIO12 → A2, GPIO46 → A3, GPIO9 → D24, GND �
 
 **Self-test wiring** (disconnect the other microcontroller first):
 D10 → A2, D11 → A0, D9 → A1, D6 → A3, D5 → D24.
+
+### HDMI output pins
+
+Current GPIOs of the HDMI signal (Feather, on the board's HSTX connector; the DVI adapter plugs in there, no extra wires):
+
+| HDMI signal | GPIO (+) | GPIO (−) |
+|---|---|---|
+| Clock (CLK) | 14 | 15 |
+| Data 0 (D0) | 18 | 19 |
+| Data 1 (D1) | 16 | 17 |
+| Data 2 (D2) | 12 | 13 |
+
+The order comes from the board definition (`DVHSTX_PINOUT_DEFAULT` in `src/hdmi/HdmiOutput.cpp`). On another board
+it may be different, but always within GPIO12–19; how to change it: [Hardware](#hardware), point 3.
 
 ## Building and flashing
 
@@ -212,7 +225,7 @@ ILI9488 / ST7796 320×480 is shown at 1× (portrait fills the height; `rot 90` g
 |---|---|
 | `config` | step-by-step configuration with save |
 | `show` | current settings |
-| `status` | emulator state: SPI bytes/commands, overruns, core 1 load, HDMI frames, longest line time, clock, free heap |
+| `status` | program version and emulator state: SPI bytes/commands, overruns, core 1 load, HDMI frames, longest line time, clock, free heap |
 | `drivers` | list of controllers and resolutions |
 | `driver NAME [RES]` | e.g. `driver ST7789 135x240` |
 | `rot 0\|90\|180\|270` | rotation |
@@ -237,7 +250,7 @@ Start with the serial console: `status` shows whether SPI data arrives, `show` p
 - Check the HDMI cable and the adapter, and that the monitor accepts 640×480@60 or 720×480@60.
 - Try the other mode: `mode 720` (or `mode 640`), `save`, `reboot`.
 - `status`: if the HDMI frame counter grows, the board is generating the signal – look at the adapter, cable or
-  monitor. On a board other than the Feather, also check the HSTX pin order (see [Hardware](#hardware)).
+  monitor. On a board other than the Feather, also check the HSTX pin order (see [HDMI output pins](#hdmi-output-pins)).
 
 **The screen stays on "WAITING FOR SIGNAL"**
 - No SPI byte has arrived. Check SCK, CS and the common GND, and that the program on the microcontroller is running.
@@ -288,6 +301,7 @@ A new controller is usually one small header file. Step-by-step instructions: **
 
 ```
 include/Config.h           build settings: language, buttons, pins
+include/Version.h          version number of the program
 src/
   main.cpp                 start-up order (HDMI before SPI capture), core split
   ConfigWizard.*           settings questions shared by the console and the button menu
@@ -312,6 +326,12 @@ the HDMI line interrupt runs on core 0, the SPI decoder alone on core 1; hot pat
 A detailed description of every source file, class and function: **[doc/SOURCE.MD](doc/SOURCE.MD)**.
 
 Not yet implemented: backlight brightness applied to the HDMI image, round mask for GC9A01.
+
+## Version
+
+The version number (`MAJOR.MINOR.PATCH`) is in [`include/Version.h`](include/Version.h) and is shown on the boot
+screen, in the console greeting and by `status` – please give it when reporting a problem.
+List of changes: **[CHANGELOG.md](CHANGELOG.md)**.
 
 ## License
 

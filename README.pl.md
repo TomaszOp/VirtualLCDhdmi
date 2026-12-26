@@ -92,10 +92,9 @@ Co zmienić dla innej płytki:
    `kPinRst` dowolny GPIO; `kPinBacklight` **nieparzysty** GPIO; `kTest…` na pinach sprzętowego SPI; `kButton…` dowolne wolne GPIO.
    Np. Pico 2: MOSI GP2, D/C GP3, SCK GP4, CS GP5, RST GP6, LED GP7,
    przyciski GP20, GP21, GP22 (GP23 i GP29 nie są tam wyprowadzone).
-3. `src/hdmi/HdmiOutput.cpp` – `DVHSTX_PINOUT_DEFAULT` biorą z wariantu płytki, który definiuje piny
+3. `src/hdmi/HdmiOutput.cpp` – `DVHSTX_PINOUT_DEFAULT` pochodzi z wariantu płytki, który definiuje piny
    HSTX (jak Feather). W innym przypadku podaj kolejność swojego złącza:
    `DVHSTXPinout{clk, d0, d1, d2}` (dodatni GPIO każdej pary, np. `{14, 18, 16, 12}` na Featherze).
-4. Pico 2 W też zadziała, ale ten projekt nie używa WiFi.
 
 ## Podłączenie (płytka wzorcowa)
 
@@ -116,6 +115,20 @@ GPIO11 → A0, GPIO10 → A1, GPIO12 → A2, GPIO46 → A3, GPIO9 → D24, GND �
 
 **Przewody do autotestu** (drugi mikrokontroler odłączony):
 D10 → A2, D11 → A0, D9 → A1, D6 → A3, D5 → D24.
+
+### Piny wyjścia HDMI
+
+Obecne GPIO sygnału HDMI (Feather, na złączu HSTX płytki; wpina się w nie adapter DVI, bez dodatkowych przewodów):
+
+| Sygnał HDMI | GPIO (+) | GPIO (−) |
+|---|---|---|
+| Zegar (CLK) | 14 | 15 |
+| Dane 0 (D0) | 18 | 19 |
+| Dane 1 (D1) | 16 | 17 |
+| Dane 2 (D2) | 12 | 13 |
+
+Kolejność pochodzi z definicji płytki (`DVHSTX_PINOUT_DEFAULT` w `src/hdmi/HdmiOutput.cpp`). Na innej płytce może być
+inna, ale zawsze w zakresie GPIO12–19; jak ją zmienić: [Sprzęt](#sprzęt), punkt 3.
 
 ## Kompilacja i wgrywanie
 
@@ -214,7 +227,7 @@ ILI9488 / ST7796 320×480 jest pokazywany w skali 1× (w pionie wypełnia wysoko
 |---|---|
 | `config` | konfiguracja krok po kroku z zapisem |
 | `show` | aktualne ustawienia |
-| `status` | stan emulatora: bajty/komendy SPI, przepełnienia, obciążenie rdzenia 1, klatki HDMI, najdłuższa linia, zegar, wolna pamięć |
+| `status` | wersja programu i stan emulatora: bajty/komendy SPI, przepełnienia, obciążenie rdzenia 1, klatki HDMI, najdłuższa linia, zegar, wolna pamięć |
 | `drivers` | lista sterowników i rozdzielczości |
 | `driver NAZWA [ROZDZ]` | np. `driver ST7789 135x240` |
 | `rot 0\|90\|180\|270` | obrót |
@@ -239,7 +252,7 @@ Zacznij od konsoli: `status` pokazuje, czy dochodzą dane SPI, a `show` wypisuje
 - Sprawdź kabel HDMI i adapter oraz czy monitor przyjmuje 640×480@60 albo 720×480@60.
 - Wypróbuj drugi tryb: `mode 720` (albo `mode 640`), `save`, `reboot`.
 - `status`: jeśli licznik klatek HDMI rośnie, płytka generuje sygnał – szukaj przyczyny w adapterze, kablu albo
-  monitorze. Na płytce innej niż Feather sprawdź też kolejność pinów HSTX (patrz [Sprzęt](#sprzęt)).
+  monitorze. Na płytce innej niż Feather sprawdź też kolejność pinów HSTX (patrz [Piny wyjścia HDMI](#piny-wyjścia-hdmi)).
 
 **Ekran stoi na „CZEKAM NA SYGNAL” („WAITING FOR SIGNAL”)**
 - Nie doszedł żaden bajt SPI. Sprawdź SCK, CS i wspólną masę oraz czy program na mikrokontrolerze działa.
@@ -290,6 +303,7 @@ Nowy sterownik to zwykle jeden mały plik nagłówkowy. Instrukcja krok po kroku
 
 ```
 include/Config.h           ustawienia kompilacji: język, przyciski, piny
+include/Version.h          numer wersji programu
 src/
   main.cpp                 kolejność startu (HDMI przed przechwytywaniem SPI), podział rdzeni
   ConfigWizard.*           pytania o ustawienia wspólne dla konsoli i menu na przyciskach
@@ -314,6 +328,12 @@ przerwanie linii HDMI działa na rdzeniu 0, dekoder SPI sam na rdzeniu 1; gorąc
 Dokładny opis każdego pliku źródłowego, klas i funkcji: **[doc/SOURCE.PL.MD](doc/SOURCE.PL.MD)**.
 
 Jeszcze nie ma: jasności podświetlenia na obrazie HDMI, okrągłej maski dla GC9A01.
+
+## Wersja
+
+Numer wersji (`GŁÓWNA.FUNKCJE.POPRAWKI`) jest w pliku [`include/Version.h`](include/Version.h). Widać go na ekranie
+startowym, w powitaniu konsoli i w `status` – podaj go przy zgłaszaniu problemu.
+Lista zmian: **[CHANGELOG.PL.md](CHANGELOG.PL.md)**.
 
 ## Licencja
 

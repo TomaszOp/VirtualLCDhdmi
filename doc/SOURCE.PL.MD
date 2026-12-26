@@ -27,6 +27,12 @@ a w przestrzeni `Config` piny: `kButton…`, `kPin…` (wejścia emulatora, LED)
 `PinCheck.h` (dołączany w `main.cpp`) sprawdza je przez `static_assert`: kolejne piny SPI, nieparzysty pin LED,
 piny przycisków istniejące, wolne i różne.
 
+## `include/Version.h` – numer wersji
+
+`VLCD_VERSION` (SemVer, tylko cyfry i kropki) – jedyne miejsce z numerem. `SerialConsole` pokazuje go na ekranie
+startowym, w powitaniu i w `status`. Zmienia się go przy wydaniu razem z
+[CHANGELOG.PL.md](../CHANGELOG.PL.md) i [CHANGELOG.md](../CHANGELOG.md).
+
 ## `src/main.cpp`
 
 Punkt startowy (arduino-pico). Bierze piny z `include/Config.h` (`kPins`, `kLoopbackPins`) i zawiera obiekty
@@ -123,7 +129,7 @@ Konsola USB: echo, Backspace, znak zachęty `> `. `poll()` czyta znaki, `execute
 `test`, `demo`, `reboot`, `show`, `config`). **Kreator `config`** wypisuje
 pytania i czyta odpowiedzi; same pytania są w `ConfigWizard`.
 `printConfig()` wypisuje ustawienia (start, `show`), `buildSplash()` wypełnia ekran startowy HDMI
-(linia z pinami pokazuje numery GPIO z `Config.h`).
+(pod tytułem wersja z `Version.h`; linia z pinami pokazuje numery GPIO z `Config.h`).
 
 ## `src/ConfigWizard.h / .cpp` – klasa `ConfigWizard`
 

@@ -11,6 +11,7 @@
 #include <strings.h>
 
 #include "Config.h"
+#include "Version.h"
 #include "VirtualLcd.h"
 #include "hdmi/HdmiOutput.h"
 #include "lang/Lang.h"
@@ -20,6 +21,10 @@ namespace {
 // Text of the "help" command.
 // Tekst komendy "help".
 const char* kHelp = TXT_HELP;
+
+// Program name and version (console greeting, "status").
+// Nazwa i wersja programu (powitanie konsoli, "status").
+const char* kVersionLine = "Virtual LCD HDMI v" VLCD_VERSION;
 
 // RRGGBB -> RGB565.
 // RRGGBB -> RGB565.
@@ -58,6 +63,7 @@ void SerialConsole::begin(VirtualLcd& lcd, LcdSettings& lcdSettings, HdmiSetting
     lcd_ = &lcd;
     lcdSet_ = &lcdSettings;
     hdmiSet_ = &hdmiSettings;
+    Serial.println(kVersionLine);
     Serial.println(TXT_CON_WELCOME);
     prompt();
 }
@@ -104,7 +110,7 @@ void SerialConsole::buildSplash(const LcdSettings& lcd, const HdmiSettings& hdmi
     s_splashSaved = saved;
     HdmiOutput::splashClear();
     HdmiOutput::splashText(0, TXT_SPLASH_TITLE, 0xFFFF, 2, true);
-    HdmiOutput::splashText(2, TXT_SPLASH_SUBTITLE, 0x8410, 1, true);
+    HdmiOutput::splashText(2, TXT_SPLASH_SUBTITLE " - V" VLCD_VERSION, 0x8410, 1, true);
     splashSettings(3, lcd, hdmi);
     HdmiOutput::splashText(7, TXT_SPLASH_WAITING, 0xFFE0, 2, true);
 #if VLCD_BUTTONS
@@ -372,6 +378,7 @@ void SerialConsole::printDrivers() {
 }
 
 void SerialConsole::printStatus() {
+    Serial.println(kVersionLine);
     VirtualLcdStatus s = lcd_->status();
     Serial.printf(TXT_STATUS_LCD, s.driver, s.resolution, s.width,
                   s.height, s.offsetX, s.offsetY, s.round ? TXT_STATUS_ROUND : "", s.displayOn, s.inverted,
