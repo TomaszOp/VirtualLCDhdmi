@@ -1,6 +1,6 @@
 # VirtualLcd HDMI – opis plików źródłowych
 
-[English](src.md) · **Polski** · powrót do [README](../README.pl.md)
+[English](SOURCE.MD) · **Polski** · powrót do [README](../README.pl.md)
 
 ## Przepływ danych
 
@@ -20,16 +20,22 @@ piny SPI (A0–A3) ──PIO──► pierścień DMA 32 KB ──► PioSpiCapt
 Rdzeń 0: `setup()/loop()` – przerwanie linii HDMI, konsola, pomiar LED, testy.
 Rdzeń 1: `setup1()/loop1()` – tylko przechwytywanie i dekodowanie SPI.
 
+## `include/Config.h`, `src/PinCheck.h` – ustawienia kompilacji
+
+`Config.h` zawiera wszystko, co wybiera się przed kompilacją: `VLCD_LANGUAGE`, `VLCD_BUTTONS` (włącznik menu),
+a w przestrzeni `Config` piny: `kButton…`, `kPin…` (wejścia emulatora, LED), `kTest…` (nadajnik autotestu).
+`PinCheck.h` (dołączany w `main.cpp`) sprawdza je przez `static_assert`: kolejne piny SPI, nieparzysty pin LED,
+piny przycisków istniejące, wolne i różne.
+
 ## `src/main.cpp`
 
-Punkt startowy (arduino-pico). Zawiera **przydział pinów** (`kPins` – wejścia emulatora,
-`kBacklightPin`, `kLoopbackPins` – nadajnik autotestu) i obiekty globalne (`VirtualLcd`,
-`SerialConsole`, `LcdSettings`, `HdmiSettings`).
+Punkt startowy (arduino-pico). Bierze piny z `include/Config.h` (`kPins`, `kLoopbackPins`) i zawiera obiekty
+globalne (`VirtualLcd`, `SerialConsole`, `ButtonMenu`, `LcdSettings`, `HdmiSettings`).
 
 | Funkcja | Rdzeń | Co robi |
 |---|---|---|
 | `setup()` | 0 | otwiera USB, wczytuje ustawienia z flasha, tworzy obiekt HDMI **przed** przechwytywaniem SPI (DMA 0–2), uruchamia `VirtualLcd::beginCore0`, ustawia obrót/skalę/ramkę, buduje ekran startowy, startuje HDMI, rejestruje funkcję bezczynności dla testów, wypisuje ustawienia, uruchamia konsolę |
-| `loop()` | 0 | `VirtualLcd::loopCore0`, `HdmiOutput::poll`, `SerialConsole::poll` |
+| `loop()` | 0 | `VirtualLcd::loopCore0`, `HdmiOutput::poll`, `SerialConsole::poll`, `ButtonMenu::poll` |
 | `setup1()` | 1 | czeka na rdzeń 0, potem `VirtualLcd::beginCore1` (start PIO + DMA) |
 | `loop1()` | 1 | `VirtualLcd::loopCore1` – dekodowanie |
 
@@ -105,6 +111,7 @@ HDMI przez Adafruit DVI HSTX w trybie `DVHSTXScanline` – bez bufora ramki 640�
 | `begin(lcd)` | startuje HSTX z funkcją linii na bieżącym rdzeniu (0) |
 | `setRotation/setScale/setBorder/setZoom/setAspect` | ustawienia widoku, stosowane przez `poll()`; `setZoom` = powiększenie 1,33 (obraz ×4/3 w obu osiach, pomijane, gdy się nie mieści); `setAspect` = korekta 16:9 (obraz ×3/4 w poziomie). Niecałkowite współczynniki: najbliższy sąsiad z krokiem 16.16 (`xStep`/`yStep`) |
 | `poll()` | rdzeń 0: po zmianie sterownika/panelu/ustawień/wł. ekranu/inwersji przelicza `Geometry` (wskaźnik początku, kroki X/Y dla obrotu, skala, przesunięcia) w nieaktywnej kopii i podmienia wskaźnik; kończy ekran startowy przy pierwszych bajtach SPI |
+| `splashTextInverse/splashFill/setMenu` | menu na przyciskach w tej samej bitmapie: podświetlony wiersz, pasek przewijania, pokazanie menu (dane SPI go nie zdejmują) |
 | `splashClear/splashText/setWaiting/waiting` | ekran startowy „CZEKAM NA SYGNAL”: bitmapa 1-bit 320×120 pokazywana 2×, tekst fontem 5×7 |
 | `width/height/frameCount/activeScale/activeZoom/takeMaxLineUs` | informacje dla `status` |
 | `drawLine` (wewnętrzna, RAM, przerwanie) | składa jedną linię wyjścia: ramka, piksele czytane wzdłuż obróconego wiersza ze skalą całkowitą (zapis 32-bit), XOR dla inwersji; przy skali ≥ 2 powtarza zapamiętaną linię; mierzy czas SysTickiem |
@@ -113,10 +120,23 @@ HDMI przez Adafruit DVI HSTX w trybie `DVHSTXScanline` – bez bufora ramki 640�
 
 Konsola USB: echo, Backspace, znak zachęty `> `. `poll()` czyta znaki, `execute()` wykonuje komendy
 (`status`, `drivers`, `driver`, `rot`, `scale`, `border`, `zoom`, `aspect`, `backlight`, `mode`, `save`, `pattern`,
-`test`, `demo`, `reboot`, `show`, `config`). **Kreator `config`** to maszyna stanów (`WizStep`:
-sterownik → rozdzielczość → obrót → skala → podświetlenie → tryb → powiększenie → korekta → ramka → koniec) działająca na
-kopii ustawień; `wizardApply()` stosuje je i opcjonalnie zapisuje.
+`test`, `demo`, `reboot`, `show`, `config`). **Kreator `config`** wypisuje
+pytania i czyta odpowiedzi; same pytania są w `ConfigWizard`.
 `printConfig()` wypisuje ustawienia (start, `show`), `buildSplash()` wypełnia ekran startowy HDMI.
+
+## `src/ConfigWizard.h / .cpp` – klasa `ConfigWizard`
+
+Pytania o ustawienia bez tekstów, wspólne dla konsoli i menu na przyciskach: kroki (sterownik → rozdzielczość →
+obrót → skala → podświetlenie → tryb → powiększenie → korekta → ramka → koniec) na kopii ustawień.
+`start()`, `optionCount()`, `currentOption()`, `choose()`, `keep()`, `chooseBorder()`, `back()`, `stop()`;
+`apply()` stosuje ustawienia i opcjonalnie je zapisuje.
+
+## `src/menu/ButtonMenu.h / .cpp` – klasa `ButtonMenu`
+
+Menu ustawień na HDMI z przyciskami GÓRA, DÓŁ, OK; kompilowane tylko przy `VLCD_BUTTONS 1`. `poll()` (rdzeń 0)
+eliminuje drgania styków (20 ms), rozpoznaje przytrzymanie OK przez 1 s i powtarza GÓRA/DÓŁ; `draw()` rysuje pytanie,
+listę (podwójny rozmiar, gdy się mieści, przewijaną powyżej 8 pozycji) i podsumowanie; `apply()` pokazuje wynik.
+Zamyka się po minucie bez przycisków i po starcie kreatora w konsoli; otwarcie menu przerywa kreator w konsoli.
 
 ## `src/test/`
 
@@ -132,27 +152,26 @@ kopii ustawień; `wizardApply()` stosuje je i opcjonalnie zapisuje.
 
 Każdy tekst wypisywany w konsoli albo rysowany na ekranie to makro `TXT_…`, dzięki czemu nadal
 działa sprawdzanie formatu `printf` i sklejanie literałów. Język wybiera się przy kompilacji
-parametrem `custom_language` w `platformio.ini` (`PL` domyślnie, `EN`, `DE`, `FR`, `ES`, `CS`, `RU`).
+przez `VLCD_LANGUAGE` w `include/Config.h` (`VLCD_LANG_PL`, `_EN`, `_DE`, `_FR`, `_ES`, `_CS`, `_RU`).
 
 | Plik | Zawartość |
 |---|---|
-| `Lang.h` | jedyny nagłówek dołączany przez kod; wybiera `lang_xx.h` przy `VLCD_LANG_XX` (jedna linia `#elif` na język), w przeciwnym razie `lang_pl.h`; `#error` dla nieznanego języka |
-| `lang_pl.h` | teksty po polsku (domyślne) |
+| `Lang.h` | jedyny nagłówek dołączany przez kod; numeruje języki (`VLCD_LANG_XX`) i wybiera `lang_xx.h` wg `VLCD_LANGUAGE` (jedna linia `#elif` na język); `#error` dla nieznanego języka |
+| `lang_pl.h` | teksty po polsku |
 | `lang_en.h` | teksty po angielsku |
 | `lang_de.h`, `lang_fr.h`, `lang_es.h`, `lang_cs.h` | teksty po niemiecku, francusku, hiszpańsku, czesku (ASCII, bez znaków diakrytycznych) |
 | `lang_ru.h` | teksty po rosyjsku: konsola cyrylicą (UTF-8), napisy ekranowe w transliteracji |
 
 Grupy nazw: `TXT_MAIN_*`, `TXT_VLCD_*`, `TXT_CAPTURE_*` … (komunikaty startu i modułów),
 `TXT_HELP`, `TXT_CFG_*` (`show`), `TXT_WIZ_*` (kreator `config`), `TXT_CMD_*` (odpowiedzi komend),
-`TXT_STATUS_*`, `TXT_TEST_*` / `TXT_DEMO_*` (log `[test]`), `TXT_SPLASH_*` (ekran startowy HDMI),
+`TXT_STATUS_*`, `TXT_TEST_*` / `TXT_DEMO_*` (log `[test]`), `TXT_SPLASH_*` (ekran startowy HDMI), `TXT_MENU_*` (menu na przyciskach),
 `TXT_LCD_*` (napisy demo rysowane na LCD). Napisy ekranowe tylko znakami fontu 5×7, teksty konsoli
-w ASCII (rosyjski: cyrylica w UTF-8; `TestLog` i linia sprawdzania przewodów mają na to większe bufory). Nowy język: skopiować `lang_en.h` do `lang_xx.h`, przetłumaczyć, dopisać jedną linię
-`#elif` w `Lang.h`, ustawić `custom_language = XX`.
+w ASCII (rosyjski: cyrylica w UTF-8; `TestLog` i linia sprawdzania przewodów mają na to większe bufory). Nowy język: skopiować `lang_en.h` do `lang_xx.h`, przetłumaczyć, dopisać numer
+i jedną linię `#elif` w `Lang.h`, ustawić `VLCD_LANGUAGE` na `VLCD_LANG_XX`.
 
 ## Pozostałe pliki
 
 | Plik | Zawartość |
 |---|---|
-| `platformio.ini` | płytka, rdzeń arduino-pico, `f_cpu = 150 MHz` (wymóg biblioteki), LittleFS 64 KB, `custom_language` (PL/EN/DE/FR/ES/CS/RU), zależność biblioteki, skrypty pioasm i lang |
+| `platformio.ini` | płytka, rdzeń arduino-pico, `f_cpu = 150 MHz` (wymóg biblioteki), LittleFS 64 KB, zależność biblioteki, skrypt pioasm |
 | `tools/pioasm.py` | skrypt przed kompilacją: generuje `*.pio.h` z `*.pio`, gdy się zmienił |
-| `tools/lang.py` | skrypt przed kompilacją: czyta `custom_language`, sprawdza, czy jest `src/lang/lang_xx.h`, dodaje define `VLCD_LANG_SET` i `VLCD_LANG_XX` |

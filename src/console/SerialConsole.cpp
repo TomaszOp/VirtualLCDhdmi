@@ -10,6 +10,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include "Config.h"
 #include "VirtualLcd.h"
 #include "hdmi/HdmiOutput.h"
 #include "lang/Lang.h"
@@ -33,27 +34,14 @@ uint32_t rgb565to888(uint16_t c) {
     return ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
 }
 
-// Rotation choices in the wizard.
-// Obroty do wyboru w kreatorze.
-const uint16_t kRotations[] = {0, 90, 180, 270};
+// Border colour names in the wizard, in the order of the ConfigWizard colours.
+// Nazwy kolorow ramki w kreatorze, w kolejnosci kolorow z ConfigWizard.
+const char* const kBorderNames[ConfigWizard::kBorderCount] = {TXT_BORDER_BLACK, TXT_BORDER_DARK_GRAY, TXT_BORDER_GRAY,
+                                                              TXT_BORDER_WHITE, TXT_BORDER_NAVY};
 
-// Border colour choice in the wizard.
-// Kolor ramki do wyboru w kreatorze.
-struct BorderChoice {
-    const char* name;
-    uint16_t color;
-};
-const BorderChoice kBorders[] = {{TXT_BORDER_BLACK, 0x0000}, {TXT_BORDER_DARK_GRAY, 0x2104},
-                                 {TXT_BORDER_GRAY, 0x8410},  {TXT_BORDER_WHITE, 0xFFFF},
-                                 {TXT_BORDER_NAVY, 0x0010}};
-
-// Registry index of a controller, 0 if unknown.
-// Indeks sterownika w rejestrze, 0 gdy nieznany.
-int findDriverIndex(const char* name) {
-    for (size_t i = 0; i < VirtualLcd::driverCount(); i++)
-        if (!strcasecmp(VirtualLcd::driverName(i), name)) return (int)i;
-    return 0;
-}
+// Last "saved" argument of buildSplash (for rebuildSplash).
+// Ostatni argument "saved" z buildSplash (dla rebuildSplash).
+bool s_splashSaved = true;
 
 // Parses a number 1..count, 0 = invalid.
 // Parsuje numer 1..count, 0 = niepoprawny.
@@ -74,7 +62,7 @@ void SerialConsole::begin(VirtualLcd& lcd, LcdSettings& lcdSettings, HdmiSetting
     prompt();
 }
 
-void SerialConsole::prompt() { Serial.print(wiz_ == WizOff ? "> " : TXT_CON_PROMPT_WIZARD); }
+void SerialConsole::prompt() { Serial.print(wiz_.active() ? TXT_CON_PROMPT_WIZARD : "> "); }
 
 void SerialConsole::printConfig(const LcdSettings& lcd, const HdmiSettings& hdmi) {
     const PanelSize* p = VirtualLcd::findPanel(lcd.driver, lcd.resolution);
@@ -96,96 +84,111 @@ void SerialConsole::printConfig(const LcdSettings& lcd, const HdmiSettings& hdmi
     Serial.println(TXT_CFG_FOOTER);
 }
 
-void SerialConsole::buildSplash(const LcdSettings& lcd, const HdmiSettings& hdmi, bool saved) {
+void SerialConsole::splashSettings(uint8_t row, const LcdSettings& lcd, const HdmiSettings& hdmi) {
     const PanelSize* p = VirtualLcd::findPanel(lcd.driver, lcd.resolution);
     char buf[64];
-    HdmiOutput::splashClear();
-    HdmiOutput::splashText(0, TXT_SPLASH_TITLE, 0xFFFF, 2, true);
-    HdmiOutput::splashText(2, TXT_SPLASH_SUBTITLE, 0x8410, 1, true);
     snprintf(buf, sizeof(buf), TXT_SPLASH_LCD, lcd.driver, p ? p->name : "", p && p->round ? TXT_SPLASH_ROUND : "");
-    HdmiOutput::splashText(3, buf, 0x07FF);
+    HdmiOutput::splashText(row, buf, 0x07FF);
     if (lcd.scale)
         snprintf(buf, sizeof(buf), TXT_SPLASH_ROT_SCALE, lcd.rotation, lcd.scale);
     else
         snprintf(buf, sizeof(buf), TXT_SPLASH_ROT_FIT, lcd.rotation);
-    HdmiOutput::splashText(4, buf, 0x07FF);
+    HdmiOutput::splashText(row + 1, buf, 0x07FF);
     snprintf(buf, sizeof(buf), TXT_SPLASH_HDMI, hdmi.mode, hdmi.zoom ? " X1.33" : "",
              hdmi.aspect ? " 16:9" : "",
              lcd.ignoreBacklight ? TXT_SPLASH_LED_IGNORED : TXT_SPLASH_LED_MEASURED);
-    HdmiOutput::splashText(5, buf, 0x07FF);
+    HdmiOutput::splashText(row + 2, buf, 0x07FF);
+}
+
+void SerialConsole::buildSplash(const LcdSettings& lcd, const HdmiSettings& hdmi, bool saved) {
+    s_splashSaved = saved;
+    HdmiOutput::splashClear();
+    HdmiOutput::splashText(0, TXT_SPLASH_TITLE, 0xFFFF, 2, true);
+    HdmiOutput::splashText(2, TXT_SPLASH_SUBTITLE, 0x8410, 1, true);
+    splashSettings(3, lcd, hdmi);
     HdmiOutput::splashText(7, TXT_SPLASH_WAITING, 0xFFE0, 2, true);
+#if VLCD_BUTTONS
+    HdmiOutput::splashText(9, TXT_MENU_OPEN_HINT, 0x8410, 1, true);
+#endif
     HdmiOutput::splashText(10, TXT_SPLASH_PINS, 0x8410, 1, true);
     if (!saved) HdmiOutput::splashText(11, TXT_SPLASH_NOT_SAVED, 0xFB00, 1, true);
 }
 
+void SerialConsole::rebuildSplash(const LcdSettings& lcd, const HdmiSettings& hdmi) {
+    buildSplash(lcd, hdmi, s_splashSaved);
+}
+
+void SerialConsole::markSplashSaved() { s_splashSaved = true; }
+
 void SerialConsole::wizardStart() {
-    wizLcd_ = *lcdSet_;
-    wizHdmi_ = *hdmiSet_;
-    wizDriver_ = findDriverIndex(wizLcd_.driver);
+    wiz_.start(*lcdSet_, *hdmiSet_);
     Serial.println(TXT_WIZ_START);
-    wiz_ = WizDriver;
     wizardAsk();
 }
 
+void SerialConsole::abortWizard() {
+    if (!wiz_.active()) return;
+    wiz_.stop();
+    len_ = 0;
+    Serial.print("\r\n");
+    Serial.println(TXT_WIZ_ABORTED);
+    prompt();
+}
+
 void SerialConsole::wizardAsk() {
-    switch (wiz_) {
-        case WizDriver:
+    const int cur = wiz_.currentOption();
+    auto now = [cur](int i) { return i == cur ? TXT_NOW : ""; };
+    switch (wiz_.step()) {
+        case ConfigWizard::Driver:
             Serial.println(TXT_WIZ_DRIVER);
-            for (size_t i = 0; i < VirtualLcd::driverCount(); i++)
-                Serial.printf("  %u) %s%s\n", (unsigned)(i + 1), VirtualLcd::driverName(i),
-                              (int)i == wizDriver_ ? TXT_NOW : "");
+            for (int i = 0; i < wiz_.optionCount(); i++)
+                Serial.printf("  %d) %s%s\n", i + 1, VirtualLcd::driverName(i), now(i));
             break;
-        case WizRes: {
-            Serial.printf(TXT_WIZ_RESOLUTION, VirtualLcd::driverName(wizDriver_));
-            const PanelSize* cur = VirtualLcd::findPanel(wizLcd_.driver, wizLcd_.resolution);
-            for (size_t i = 0; i < VirtualLcd::panelCount(wizDriver_); i++) {
-                const PanelSize& p = VirtualLcd::panel(wizDriver_, i);
-                Serial.printf("  %u) %s%s%s\n", (unsigned)(i + 1), p.name, p.round ? TXT_ROUND_SUFFIX : "",
-                              &p == cur ? TXT_NOW : "");
+        case ConfigWizard::Resolution:
+            Serial.printf(TXT_WIZ_RESOLUTION, VirtualLcd::driverName(wiz_.driverIndex()));
+            for (int i = 0; i < wiz_.optionCount(); i++) {
+                const PanelSize& p = VirtualLcd::panel(wiz_.driverIndex(), i);
+                Serial.printf("  %d) %s%s%s\n", i + 1, p.name, p.round ? TXT_ROUND_SUFFIX : "", now(i));
             }
             break;
-        }
-        case WizRot:
+        case ConfigWizard::Rotation:
             Serial.println(TXT_WIZ_ROTATION);
-            for (size_t i = 0; i < 4; i++)
-                Serial.printf("  %u) %u%s\n", (unsigned)(i + 1), kRotations[i],
-                              kRotations[i] == wizLcd_.rotation ? TXT_NOW : "");
+            for (int i = 0; i < wiz_.optionCount(); i++)
+                Serial.printf("  %d) %u%s\n", i + 1, ConfigWizard::rotation(i), now(i));
             break;
-        case WizScale:
+        case ConfigWizard::Scale:
             Serial.println(TXT_WIZ_SCALE);
-            Serial.printf(TXT_WIZ_SCALE_FIT, wizLcd_.scale == 0 ? TXT_NOW : "");
-            for (unsigned i = 1; i <= 4; i++)
-                Serial.printf("  %u) %ux%s\n", i + 1, i, wizLcd_.scale == i ? TXT_NOW : "");
+            Serial.printf(TXT_WIZ_SCALE_FIT, now(0));
+            for (int i = 1; i < wiz_.optionCount(); i++) Serial.printf("  %d) %dx%s\n", i + 1, i, now(i));
             break;
-        case WizBacklight:
+        case ConfigWizard::Backlight:
             Serial.println(TXT_WIZ_BACKLIGHT);
-            Serial.printf(TXT_WIZ_BACKLIGHT_IGNORE, wizLcd_.ignoreBacklight ? TXT_NOW : "");
-            Serial.printf(TXT_WIZ_BACKLIGHT_MEASURE, !wizLcd_.ignoreBacklight ? TXT_NOW : "");
+            Serial.printf(TXT_WIZ_BACKLIGHT_IGNORE, now(0));
+            Serial.printf(TXT_WIZ_BACKLIGHT_MEASURE, now(1));
             break;
-        case WizMode:
+        case ConfigWizard::Mode:
             Serial.println(TXT_WIZ_MODE);
-            Serial.printf("  1) 640x480%s\n", wizHdmi_.mode != 720 ? TXT_NOW : "");
-            Serial.printf("  2) 720x480%s\n", wizHdmi_.mode == 720 ? TXT_NOW : "");
+            Serial.printf("  1) 640x480%s\n", now(0));
+            Serial.printf("  2) 720x480%s\n", now(1));
             break;
-        case WizZoom:
+        case ConfigWizard::Zoom:
             Serial.println(TXT_WIZ_ZOOM);
-            Serial.printf(TXT_WIZ_ZOOM_NO, !wizHdmi_.zoom ? TXT_NOW : "");
-            Serial.printf(TXT_WIZ_ZOOM_YES, wizHdmi_.zoom ? TXT_NOW : "");
+            Serial.printf(TXT_WIZ_ZOOM_NO, now(0));
+            Serial.printf(TXT_WIZ_ZOOM_YES, now(1));
             break;
-        case WizAspect:
+        case ConfigWizard::Aspect:
             Serial.println(TXT_WIZ_ASPECT);
-            Serial.printf(TXT_WIZ_ASPECT_NO, !wizHdmi_.aspect ? TXT_NOW : "");
-            Serial.printf(TXT_WIZ_ASPECT_YES, wizHdmi_.aspect ? TXT_NOW : "");
+            Serial.printf(TXT_WIZ_ASPECT_NO, now(0));
+            Serial.printf(TXT_WIZ_ASPECT_YES, now(1));
             break;
-        case WizBorder:
+        case ConfigWizard::Border:
             Serial.println(TXT_WIZ_BORDER);
-            for (size_t i = 0; i < sizeof(kBorders) / sizeof(kBorders[0]); i++)
-                Serial.printf("  %u) %s%s\n", (unsigned)(i + 1), kBorders[i].name,
-                              kBorders[i].color == wizHdmi_.border ? TXT_NOW : "");
+            for (int i = 0; i < wiz_.optionCount(); i++)
+                Serial.printf("  %d) %s%s\n", i + 1, kBorderNames[i], now(i));
             break;
-        case WizFinish:
+        case ConfigWizard::Finish:
             Serial.println();
-            printConfig(wizLcd_, wizHdmi_);
+            printConfig(wiz_.lcd(), wiz_.hdmi());
             Serial.println(TXT_WIZ_SAVE_APPLY);
             Serial.println(TXT_WIZ_APPLY_ONLY);
             Serial.println(TXT_WIZ_CANCEL);
@@ -197,129 +200,44 @@ void SerialConsole::wizardAsk() {
 
 void SerialConsole::wizardInput(const char* in) {
     if (!strcasecmp(in, "q")) {
-        wiz_ = WizOff;
+        wiz_.stop();
         Serial.println(TXT_WIZ_ABORTED);
         return;
     }
-    const bool keep = in[0] == 0;
-    int n = 0;
-    switch (wiz_) {
-        case WizDriver:
-            if (!keep) {
-                if (!(n = parseChoice(in, VirtualLcd::driverCount()))) break;
-                if (n - 1 != wizDriver_) wizLcd_.resolution[0] = 0;  // inny sterownik - jego pierwsza rozdzielczosc
-                wizDriver_ = n - 1;
-                strncpy(wizLcd_.driver, VirtualLcd::driverName(wizDriver_), sizeof(wizLcd_.driver) - 1);
-            }
-            wiz_ = WizRes;
-            wizardAsk();
-            return;
-        case WizRes:
-            if (keep) {
-                strncpy(wizLcd_.resolution, VirtualLcd::findPanel(wizLcd_.driver, wizLcd_.resolution)->name,
-                        sizeof(wizLcd_.resolution) - 1);
-            } else {
-                if (!(n = parseChoice(in, VirtualLcd::panelCount(wizDriver_)))) break;
-                strncpy(wizLcd_.resolution, VirtualLcd::panel(wizDriver_, n - 1).name, sizeof(wizLcd_.resolution) - 1);
-            }
-            wiz_ = WizRot;
-            wizardAsk();
-            return;
-        case WizRot:
-            if (!keep) {
-                if (!(n = parseChoice(in, 4))) break;
-                wizLcd_.rotation = kRotations[n - 1];
-            }
-            wiz_ = WizScale;
-            wizardAsk();
-            return;
-        case WizScale:
-            if (!keep) {
-                if (!(n = parseChoice(in, 5))) break;
-                wizLcd_.scale = n - 1;
-            }
-            wiz_ = WizBacklight;
-            wizardAsk();
-            return;
-        case WizBacklight:
-            if (!keep) {
-                if (!(n = parseChoice(in, 2))) break;
-                wizLcd_.ignoreBacklight = n == 1;
-            }
-            wiz_ = WizMode;
-            wizardAsk();
-            return;
-        case WizMode:
-            if (!keep) {
-                if (!(n = parseChoice(in, 2))) break;
-                wizHdmi_.mode = n == 2 ? 720 : 640;
-            }
-            wiz_ = WizZoom;
-            wizardAsk();
-            return;
-        case WizZoom:
-            if (!keep) {
-                if (!(n = parseChoice(in, 2))) break;
-                wizHdmi_.zoom = n == 2;
-            }
-            wiz_ = WizAspect;
-            wizardAsk();
-            return;
-        case WizAspect:
-            if (!keep) {
-                if (!(n = parseChoice(in, 2))) break;
-                wizHdmi_.aspect = n == 2;
-            }
-            wiz_ = WizBorder;
-            wizardAsk();
-            return;
-        case WizBorder:
-            if (!keep) {
-                const int count = sizeof(kBorders) / sizeof(kBorders[0]);
-                if ((n = parseChoice(in, count))) {
-                    wizHdmi_.border = kBorders[n - 1].color;
-                } else if (strlen(in) == 6 && strspn(in, "0123456789abcdefABCDEF") == 6) {
-                    wizHdmi_.border = rgb888to565(strtoul(in, nullptr, 16));
-                } else {
-                    break;
-                }
-            }
-            wiz_ = WizFinish;
-            wizardAsk();
-            return;
-        case WizFinish:
-            if (keep || !(n = parseChoice(in, 3))) break;
-            wiz_ = WizOff;
-            if (n == 3)
-                Serial.println(TXT_WIZ_CANCELLED);
-            else
-                wizardApply(n == 1);
-            return;
-        default:
-            return;
+    const int n = parseChoice(in, wiz_.optionCount());
+    if (wiz_.step() == ConfigWizard::Finish) {
+        if (n == 3) {
+            wiz_.stop();
+            Serial.println(TXT_WIZ_CANCELLED);
+        } else if (n) {
+            wizardApply(n == 1);
+        } else {
+            Serial.println(TXT_WIZ_INVALID);
+        }
+        return;
     }
-    Serial.println(TXT_WIZ_INVALID);
+    if (in[0] == 0) {
+        wiz_.keep();
+    } else if (n) {
+        wiz_.choose(n - 1);
+    } else if (wiz_.step() == ConfigWizard::Border && strlen(in) == 6 &&
+               strspn(in, "0123456789abcdefABCDEF") == 6) {
+        wiz_.chooseBorder(rgb888to565(strtoul(in, nullptr, 16)));
+    } else {
+        Serial.println(TXT_WIZ_INVALID);
+        return;
+    }
+    wizardAsk();
 }
 
 void SerialConsole::wizardApply(bool save) {
-    const bool modeChanged = wizHdmi_.mode != hdmiSet_->mode;
-    if (strcasecmp(wizLcd_.driver, lcdSet_->driver) || strcasecmp(wizLcd_.resolution, lcdSet_->resolution)) {
-        if (!lcd_->selectDriver(wizLcd_.driver, wizLcd_.resolution)) Serial.println(TXT_WIZ_DRIVER_ERROR);
-    }
-    *lcdSet_ = wizLcd_;
-    *hdmiSet_ = wizHdmi_;
-    HdmiOutput::setRotation(lcdSet_->rotation);
-    HdmiOutput::setScale(lcdSet_->scale);
-    HdmiOutput::setBorder(hdmiSet_->border);
-    HdmiOutput::setAspect(hdmiSet_->aspect);
-    HdmiOutput::setZoom(hdmiSet_->zoom);
-    HdmiOutput::poll();
-    lcd_->setBacklightIgnored(lcdSet_->ignoreBacklight);
+    const ConfigWizard::Result r = wiz_.apply(*lcd_, *lcdSet_, *hdmiSet_, save);
+    if (!r.driverOk) Serial.println(TXT_WIZ_DRIVER_ERROR);
     Serial.printf(TXT_WIZ_APPLIED, HdmiOutput::activeScale(),
                   hdmiSet_->zoom && !HdmiOutput::activeZoom() ? TXT_WIZ_ZOOM_SKIPPED : "");
     if (HdmiOutput::waiting()) buildSplash(*lcdSet_, *hdmiSet_, true);
-    if (save) Serial.println(Settings::saveLcd(*lcdSet_) && Settings::saveHdmi(*hdmiSet_) ? TXT_WIZ_SAVED : TXT_WIZ_SAVE_ERROR);
-    if (modeChanged) Serial.println(save ? TXT_WIZ_MODE_AFTER_REBOOT : TXT_WIZ_MODE_NEEDS_SAVE);
+    if (save) Serial.println(r.saveOk ? TXT_WIZ_SAVED : TXT_WIZ_SAVE_ERROR);
+    if (r.modeChanged) Serial.println(save ? TXT_WIZ_MODE_AFTER_REBOOT : TXT_WIZ_MODE_NEEDS_SAVE);
 }
 
 void SerialConsole::poll() {
@@ -331,7 +249,7 @@ void SerialConsole::poll() {
             if (len_ || c == '\r') {
                 line_[len_] = 0;
                 Serial.print("\r\n");
-                if (wiz_ != WizOff)
+                if (wiz_.active())
                     wizardInput(line_);
                 else if (len_)
                     execute(line_);

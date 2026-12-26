@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 
+#include "ConfigWizard.h"
 #include "Settings.h"
 
 class VirtualLcd;
@@ -28,6 +29,20 @@ public:
     // Wypelnia ekran startowy HDMI.
     // Ekran startowy na HDMI: ustawienia LCD + "CZEKAM NA SYGNAL" (do pierwszych danych SPI).
     static void buildSplash(const LcdSettings& lcd, const HdmiSettings& hdmi, bool saved);
+    // Draws the boot screen again (the "not saved" note as in the last buildSplash).
+    // Rysuje ekran startowy ponownie (dopisek o braku zapisu jak w ostatnim buildSplash).
+    static void rebuildSplash(const LcdSettings& lcd, const HdmiSettings& hdmi);
+    // Settings are saved now - rebuildSplash leaves out the "not saved" note.
+    // Ustawienia sa juz zapisane - rebuildSplash pomija dopisek o braku zapisu.
+    static void markSplashSaved();
+    // Writes 3 rows with the settings (LCD, rotation/scale, HDMI/LED) into the screen bitmap.
+    // Wpisuje 3 wiersze z ustawieniami (LCD, obrot/skala, HDMI/LED) do bitmapy ekranu.
+    static void splashSettings(uint8_t row, const LcdSettings& lcd, const HdmiSettings& hdmi);
+
+    // Is the "config" wizard running? / aborts it (the button menu takes over).
+    // Czy trwa kreator "config"? / przerywa go (przejmuje menu na przyciskach).
+    bool wizardActive() const { return wiz_.active(); }
+    void abortWizard();
 
 private:
     // Splits the line into words and runs the command.
@@ -40,10 +55,8 @@ private:
     // Komenda "drivers".
     void printDrivers();
 
-    // Wizard steps (WizOff = normal command line).
-    // Kroki kreatora (WizOff = zwykla linia komend).
-    // Kreator "config": krok po kroku, wybor numerem, Enter = bez zmian.
-    enum WizStep : uint8_t { WizOff, WizDriver, WizRes, WizRot, WizScale, WizBacklight, WizMode, WizZoom, WizAspect, WizBorder, WizFinish };
+    // "config" wizard: step by step, choice by number, Enter = keep. Questions and values: ConfigWizard.
+    // Kreator "config": krok po kroku, wybor numerem, Enter = bez zmian. Pytania i wartosci: ConfigWizard.
     // Copies the settings and starts the wizard.
     // Kopiuje ustawienia i startuje kreator.
     void wizardStart();
@@ -60,18 +73,9 @@ private:
     // Wypisuje "> " albo "wybor> " w kreatorze.
     void prompt();
 
-    // Current wizard step.
-    // Biezacy krok kreatora.
-    WizStep wiz_ = WizOff;
-    // Settings being edited in the wizard.
-    // Ustawienia edytowane w kreatorze.
-    LcdSettings wizLcd_;
-    // HDMI settings being edited in the wizard.
-    // Ustawienia HDMI edytowane w kreatorze.
-    HdmiSettings wizHdmi_;
-    // Index of the controller chosen in the wizard.
-    // Indeks sterownika wybranego w kreatorze.
-    int wizDriver_ = 0;
+    // Wizard state and the settings being edited.
+    // Stan kreatora i edytowane ustawienia.
+    ConfigWizard wiz_;
 
     // Emulator.
     // Emulator.

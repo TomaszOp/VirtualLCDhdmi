@@ -52,12 +52,21 @@ public:
     // Writes a text row into the boot screen bitmap.
     // Wpisuje wiersz tekstu do bitmapy ekranu startowego.
     static void splashText(uint8_t row, const char* text, uint16_t color, uint8_t size = 1, bool center = false);
+    // Like splashText, on a filled bar in the given colour (selected menu row).
+    // Jak splashText, na wypelnionym pasku w podanym kolorze (wybrany wiersz menu).
+    static void splashTextInverse(uint8_t row, const char* text, uint16_t color, uint8_t size = 1);
+    // Fills a rectangle of the bitmap (pixels). Colour is per row: rows with text keep the colour of the text.
+    // Wypelnia prostokat bitmapy (piksele). Kolor jest wspolny dla wiersza: wiersze z tekstem zachowuja jego kolor.
+    static void splashFill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
     // Shows/hides the boot screen.
     // Pokazuje/ukrywa ekran startowy.
     static void setWaiting(bool waiting);
     // Is the boot screen shown?
     // Czy ekran startowy jest widoczny?
     static bool waiting();
+    // Shows/hides the button menu: the same bitmap, but SPI data does not hide it.
+    // Pokazuje/ukrywa menu na przyciskach: ta sama bitmapa, ale dane SPI jej nie zdejmuja.
+    static void setMenu(bool on);
 
     // Core 0 loop: recomputes geometry after changes, ends the boot screen on SPI data.
     // Petla rdzenia 0: przelicza geometrie po zmianach, konczy ekran startowy przy danych SPI.

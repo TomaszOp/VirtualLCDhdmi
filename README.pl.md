@@ -34,7 +34,8 @@ program rysuje na swoim „LCD”, pojawia się na monitorze lub telewizorze prz
   obraz wyśrodkowany z ramką w wybranym kolorze.
 - Po starcie TV pokazuje zapisane ustawienia i napis **„CZEKAM NA SYGNAL”** aż do pierwszych
   danych SPI.
-- Konfiguracja przez konsolę USB (kreator `config`), zapis we flashu.
+- Konfiguracja przez konsolę USB (kreator `config`) albo opcjonalne menu na ekranie z trzema przyciskami,
+  zapis we flashu.
 - Wbudowany autotest: RP2350 może sam nadawać na swoje wejście przez kilka przewodów
   (test pętli, demo).
 
@@ -69,9 +70,10 @@ Co zmienić dla innej płytki:
 
 1. `platformio.ini` – `board =` swojej płytki (np. `rpipico2`, `rpipico2w`); zostaw
    `board_build.f_cpu = 150000000L`.
-2. `src/main.cpp` – `kPins`: cztery **kolejne** wolne GPIO na MOSI, D/C, SCK, CS (nie 12–19);
-   RST dowolny GPIO; `kBacklightPin` **nieparzysty** GPIO; `kLoopbackPins` na pinach sprzętowego SPI.
-   Np. Pico 2: MOSI GP2, D/C GP3, SCK GP4, CS GP5, RST GP6, LED GP7 (GP29 nie jest tam wyprowadzony).
+2. `include/Config.h` – `kPinMosi` … `kPinCs`: cztery **kolejne** wolne GPIO na MOSI, D/C, SCK, CS (nie 12–19);
+   `kPinRst` dowolny GPIO; `kPinBacklight` **nieparzysty** GPIO; `kTest…` na pinach sprzętowego SPI; `kButton…` dowolne wolne GPIO.
+   Np. Pico 2: MOSI GP2, D/C GP3, SCK GP4, CS GP5, RST GP6, LED GP7,
+   przyciski GP20, GP21, GP22 (GP23 i GP29 nie są tam wyprowadzone).
 3. `src/hdmi/HdmiOutput.cpp` – `DVHSTX_PINOUT_DEFAULT` biorą z wariantu płytki, który definiuje piny
    HSTX (jak Feather). W innym przypadku podaj kolejność swojego złącza:
    `DVHSTXPinout{clk, d0, d1, d2}` (dodatni GPIO każdej pary, np. `{14, 18, 16, 12}` na Featherze).
@@ -115,19 +117,23 @@ puść BOOT – płytka pojawi się jako dysk `RP2350`; potem ponownie `pio run 
 `board_build.f_cpu = 150000000L` – tego wymaga biblioteka Adafruit DVI HSTX, która sama
 przestawia zegar na 240 MHz.
 
+**Ustawienia kompilacji** są w jednym pliku, [`include/Config.h`](include/Config.h): język, menu na przyciskach
+(włącznik i piny), piny wejściowe emulatora, pin LED i piny autotestu. W `platformio.ini` są tylko ustawienia
+płytki i kompilatora. Zły pin (zajęty, powtórzony, nie po kolei) zatrzymuje kompilację z komunikatem.
+
 **Wersja językowa.** Komunikaty konsoli i napisy na ekranie (ekran startowy, demo) są dostępne
 po polsku, angielsku, niemiecku, francusku, hiszpańsku, czesku i rosyjsku. Język wybiera się
-w `platformio.ini`, potem trzeba skompilować ponownie:
+w `include/Config.h`, potem trzeba skompilować ponownie:
 
-```ini
-custom_language = PL    ; PL (domyślnie), EN, DE, FR, ES, CS albo RU
+```cpp
+#define VLCD_LANGUAGE VLCD_LANG_PL   // VLCD_LANG_PL, _EN, _DE, _FR, _ES, _CS albo _RU
 ```
 
 Wszystkie teksty są w `src/lang/` – jeden plik na język (`lang_pl.h`, `lang_en.h`, `lang_de.h`,
 `lang_fr.h`, `lang_es.h`, `lang_cs.h`, `lang_ru.h`).
 Nowy język: skopiuj `lang_en.h` do `lang_xx.h`, przetłumacz teksty (zostaw wszystkie nazwy `TXT_`
-i znaczniki `%` w tej samej kolejności), dopisz jedną linię `#elif` w `src/lang/Lang.h` i ustaw
-`custom_language = XX`. Napisy ekranowe mogą używać tylko A–Z, 0–9, spacji i `: - . ! /` (font 5×7),
+i znaczniki `%` w tej samej kolejności), dopisz numer `VLCD_LANG_XX` i jedną linię `#elif`
+w `src/lang/Lang.h`, a potem ustaw `VLCD_LANGUAGE` na `VLCD_LANG_XX`. Napisy ekranowe mogą używać tylko A–Z, 0–9, spacji i `: - . ! /` (font 5×7),
 dlatego litery narodowe są pisane bez znaków diakrytycznych, a rosyjskie napisy ekranowe
 w transliteracji (np. `ZHDU SIGNAL`). Teksty konsoli są w ASCII bez znaków diakrytycznych,
 oprócz rosyjskiego, który używa cyrylicy w UTF-8 (`pio device monitor` pokazuje ją poprawnie).
@@ -151,6 +157,33 @@ Otwórz konsolę (`pio device monitor`) i wpisz **`config`**. Kreator pyta po ko
 
 Każdy krok to lista numerowana, `<- teraz` oznacza obecne ustawienie (`<- current` w wersji angielskiej); **Enter** zostawia je bez
 zmian, **`q`** przerywa. Na końcu: 1) zapisz i zastosuj, 2) zastosuj bez zapisu, 3) anuluj.
+
+### Menu na przyciskach
+
+Na te same pytania można odpowiedzieć na telewizorze trzema przyciskami, bez komputera. Włącznik menu i piny są
+w `include/Config.h`:
+
+```cpp
+#define VLCD_BUTTONS 1            // 1 = włączone, 0 = wyłączone
+constexpr int kButtonUp = 20;     // GÓRA, Feather: pin MI
+constexpr int kButtonDown = 22;   // DÓŁ, Feather: pin SCK
+constexpr int kButtonOk = 23;     // OK, Feather: pin MO
+```
+
+Każdy przycisk zwiera swój pin do **GND**; rezystory nie są potrzebne.
+
+| Przycisk | Menu zamknięte | Menu otwarte |
+|---|---|---|
+| GÓRA / DÓŁ | – | przesuwa podświetlenie (lista się zapętla, przytrzymanie powtarza) |
+| OK | – | wybiera i przechodzi do następnego pytania |
+| OK przytrzymany 1 s | otwiera menu | poprzednie pytanie; przy pierwszym zamyka menu |
+
+Podświetlenie startuje na obecnej wartości (`TERAZ`), więc samo klikanie OK niczego nie zmienia. Po ostatnim pytaniu
+jest podsumowanie i wybór: zapisz i zastosuj, tylko zastosuj (do restartu), anuluj. Menu zostaje na ekranie, gdy
+mikrokontroler wysyła obraz; obraz jest w tym czasie dalej odbierany. Po minucie bez przycisków menu zamyka się bez
+zmian. Kolor ramki wybiera się z listy; dowolny kolor `RRGGBB` można ustawić w konsoli i wtedy jest w menu jako
+`WLASNY`. Nowy tryb HDMI wymaga zapisu i restartu. Przy `VLCD_BUTTONS 0` menu nie jest kompilowane, a piny
+zostają wolne.
 
 Zapisane ustawienia są wczytywane po włączeniu i wypisywane w konsoli; `show` pokazuje je w każdej chwili.
 
@@ -220,26 +253,29 @@ sterownik to zwykle jeden mały plik nagłówkowy.
 ## Opis kodu
 
 ```
+include/Config.h           ustawienia kompilacji: język, przyciski, piny
 src/
-  main.cpp                 piny, kolejność startu (HDMI przed przechwytywaniem SPI), podział rdzeni
+  main.cpp                 kolejność startu (HDMI przed przechwytywaniem SPI), podział rdzeni
+  ConfigWizard.*           pytania o ustawienia wspólne dla konsoli i menu na przyciskach
+  PinCheck.h               sprawdzanie pinów z Config.h przy kompilacji
   VirtualLcd.*             spina całość: rejestr sterowników, bufor obrazu, zlecenia dla rdzenia 1
   FrameBuffer.*            obraz pamięci sterownika w RGB565
   capture/                 przechwytywanie SPI: program PIO (spi_capture.pio) + pierścień DMA + dekoder (rdzeń 1, RAM)
   drivers/                 sterowniki MIPI DCS: baza MipiDcsDriver, ILI9341, ILI9488, ST7796, ST7789, GC9A01, ST7735*
   hdmi/HdmiOutput.*        Adafruit DVI HSTX w trybie linii; skalowanie/obrót w każdej linii; ekran startowy
   console/SerialConsole.*  konsola USB, kreator config
+  menu/ButtonMenu.*        menu ustawień na HDMI obsługiwane przyciskami
   Settings.*               ustawienia w LittleFS (/lcd.bin, /hdmi.bin)
   Backlight.*              pomiar wypełnienia pinu LED (licznik PWM)
   test/                    test pętli, demo, nadajnik SPI udający biblioteki LCD
   lang/                    teksty w każdym języku (Lang.h wybiera lang_xx.h)
 tools/pioasm.py            generuje *.pio.h przed kompilacją
-tools/lang.py              zamienia custom_language z platformio.ini na define
 ```
 
 Najważniejsze: obiekt HDMI powstaje przed przechwytywaniem SPI (biblioteka zajmuje kanały DMA 0–2);
 przerwanie linii HDMI działa na rdzeniu 0, dekoder SPI sam na rdzeniu 1; gorące ścieżki w RAM.
 
-Dokładny opis każdego pliku źródłowego, klas i funkcji: **[doc/src.pl.md](doc/src.pl.md)**.
+Dokładny opis każdego pliku źródłowego, klas i funkcji: **[doc/SOURCE.PL.MD](doc/SOURCE.PL.MD)**.
 
 Jeszcze nie ma: jasności podświetlenia na obrazie HDMI, okrągłej maski dla GC9A01.
 

@@ -11,6 +11,7 @@
 #include <ctype.h>
 #include <string.h>
 
+#include "Config.h"
 #include "VirtualLcd.h"
 #include "test/Font5x7.h"
 #include "lang/Lang.h"
@@ -112,6 +113,11 @@ constexpr uint32_t kSplashW = 320, kSplashH = 120;
 uint32_t s_splash[kSplashH][kSplashW / 32];
 uint16_t s_splashColor[kSplashH];
 volatile bool s_waiting = false;
+#if VLCD_BUTTONS
+// Button menu on the screen (the same bitmap, stays also during SPI data).
+// Menu na przyciskach na ekranie (ta sama bitmapa, zostaje takze przy danych SPI).
+volatile bool s_menu = false;
+#endif
 
 // Fills 32-bit words (2 pixels each).
 // Wypelnia slowa 32-bit (po 2 piksele).
@@ -135,7 +141,12 @@ void __not_in_flash_func(drawLine)(uint32_t, uint32_t line, uint32_t* dst) {
     const uint32_t outWords = s_outW / 2;
     const uint32_t border2 = g.border | ((uint32_t)g.border << 16);
 
-    if (s_waiting) {
+#if VLCD_BUTTONS
+    const bool showBitmap = s_waiting || s_menu;
+#else
+    const bool showBitmap = s_waiting;
+#endif
+    if (showBitmap) {
         // 640: bez marginesu, 720: 40 px z kazdej strony
         const uint32_t splashY = (s_outH - kSplashH * 2) / 2, marginWords = (outWords - kSplashW) / 2;
         if (line < splashY || line >= splashY + kSplashH * 2) {
@@ -408,6 +419,33 @@ void HdmiOutput::splashText(uint8_t row, const char* text, uint16_t color, uint8
                     s_splash[py][px / 32] |= 1u << (px % 32);
                 }
     }
+}
+
+void HdmiOutput::splashFill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color) {
+    for (uint32_t py = y; py < (uint32_t)y + h && py < kSplashH; py++) {
+        if (!s_splashColor[py]) s_splashColor[py] = color;
+        for (uint32_t px = x; px < (uint32_t)x + w && px < kSplashW; px++) s_splash[py][px / 32] |= 1u << (px % 32);
+    }
+}
+
+void HdmiOutput::splashTextInverse(uint8_t row, const char* text, uint16_t color, uint8_t size) {
+    splashText(row, text, color, size);
+    // Bar one pixel above the text to one pixel below it; 6 px on the right stay free for the scroll bar.
+    // Pasek od piksela nad tekstem do piksela pod nim; 6 px z prawej zostaje na pasek przewijania.
+    const uint32_t y0 = row * 10, top = y0 ? y0 - 1 : 0, bottom = y0 + 7 * (size > 1 ? 2 : 1);
+    for (uint32_t y = top; y <= bottom && y < kSplashH; y++) {
+        s_splashColor[y] = color;
+        for (uint32_t w = 0; w < kSplashW / 32; w++)
+            s_splash[y][w] ^= w == kSplashW / 32 - 1 ? 0x03FFFFFFu : 0xFFFFFFFFu;
+    }
+}
+
+void HdmiOutput::setMenu(bool on) {
+#if VLCD_BUTTONS
+    s_menu = on;
+#else
+    (void)on;
+#endif
 }
 
 void HdmiOutput::setWaiting(bool waiting) { s_waiting = waiting; }

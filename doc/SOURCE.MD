@@ -1,6 +1,6 @@
 # VirtualLcd HDMI – source files
 
-**English** · [Polski](src.pl.md) · back to [README](../README.md)
+**English** · [Polski](SOURCE.PL.MD) · back to [README](../README.md)
 
 ## Data flow
 
@@ -20,16 +20,22 @@ SPI pins (A0–A3) ──PIO──► DMA ring 32 KB ──► PioSpiCapture::po
 Core 0: `setup()/loop()` – HDMI line interrupt, console, LED measurement, tests.
 Core 1: `setup1()/loop1()` – SPI capture and decoding only.
 
+## `include/Config.h`, `src/PinCheck.h` – build settings
+
+`Config.h` holds everything that is chosen before the build: `VLCD_LANGUAGE`, `VLCD_BUTTONS` (menu on/off) and in
+the namespace `Config` the pins: `kButton…`, `kPin…` (emulator inputs, LED), `kTest…` (self-test sender).
+`PinCheck.h` (included by `main.cpp`) checks them with `static_assert`: consecutive SPI pins, odd LED pin, button
+pins that exist, are free and different.
+
 ## `src/main.cpp`
 
-Entry point (arduino-pico). Holds the **pin map** (`kPins` – emulator inputs, `kBacklightPin`,
-`kLoopbackPins` – self-test sender) and the global objects (`VirtualLcd`, `SerialConsole`,
-`LcdSettings`, `HdmiSettings`).
+Entry point (arduino-pico). Takes the pins from `include/Config.h` (`kPins`, `kLoopbackPins`) and holds the
+global objects (`VirtualLcd`, `SerialConsole`, `ButtonMenu`, `LcdSettings`, `HdmiSettings`).
 
 | Function | Core | Does |
 |---|---|---|
 | `setup()` | 0 | opens USB serial, loads settings from flash, creates the HDMI object **before** SPI capture (DMA 0–2), starts `VirtualLcd::beginCore0`, applies rotation/scale/border, builds the boot screen, starts HDMI, registers the idle hook for tests, prints the settings, starts the console |
-| `loop()` | 0 | `VirtualLcd::loopCore0`, `HdmiOutput::poll`, `SerialConsole::poll` |
+| `loop()` | 0 | `VirtualLcd::loopCore0`, `HdmiOutput::poll`, `SerialConsole::poll`, `ButtonMenu::poll` |
 | `setup1()` | 1 | waits for core 0, then `VirtualLcd::beginCore1` (starts PIO + DMA) |
 | `loop1()` | 1 | `VirtualLcd::loopCore1` – decoding |
 
@@ -105,6 +111,7 @@ HDMI through Adafruit DVI HSTX in `DVHSTXScanline` mode – no 640×480 frame bu
 | `begin(lcd)` | starts HSTX with the line callback on the current core (0) |
 | `setRotation/setScale/setBorder/setZoom/setAspect` | view settings, applied by `poll()`; `setZoom` = zoom 1.33 (image ×4/3 in both axes, skipped when it does not fit); `setAspect` = 16:9 correction (image ×3/4 horizontally). Non-integer factors use nearest neighbour with a 16.16 step (`xStep`/`yStep`) |
 | `poll()` | core 0: on controller/panel/settings/display-on/inversion change recomputes the `Geometry` (start pointer, X/Y steps for rotation, scale, offsets) into the inactive copy and swaps the pointer; ends the boot screen on the first SPI bytes |
+| `splashTextInverse/splashFill/setMenu` | button menu in the same bitmap: highlighted row, scroll bar, showing the menu (SPI data does not hide it) |
 | `splashClear/splashText/setWaiting/waiting` | boot screen "CZEKAM NA SYGNAL" / "WAITING FOR SIGNAL": 1-bit 320×120 bitmap shown 2×, Font5x7 text |
 | `width/height/frameCount/activeScale/activeZoom/takeMaxLineUs` | information for `status` |
 | `drawLine` (internal, RAM, interrupt) | builds one output line: border, pixels read along the rotated row with integer scaling (32-bit writes), XOR for inversion; repeats the cached line when scale ≥ 2; measures the time with SysTick |
@@ -113,10 +120,23 @@ HDMI through Adafruit DVI HSTX in `DVHSTXScanline` mode – no 640×480 frame bu
 
 USB serial console: echo, Backspace, prompt `> `. `poll()` reads characters, `execute()` runs
 commands (`status`, `drivers`, `driver`, `rot`, `scale`, `border`, `zoom`, `aspect`, `backlight`, `mode`, `save`,
-`pattern`, `test`, `demo`, `reboot`, `show`, `config`). The **`config` wizard** is a state machine
-(`WizStep`: driver → resolution → rotation → scale → backlight → mode → zoom → aspect → border → finish) working
-on a copy of the settings; `wizardApply()` applies and optionally saves.
+`pattern`, `test`, `demo`, `reboot`, `show`, `config`). The **`config` wizard** prints
+the questions and reads the answers; the questions themselves are in `ConfigWizard`.
 `printConfig()` prints settings (boot, `show`), `buildSplash()` fills the HDMI boot screen.
+
+## `src/ConfigWizard.h / .cpp` – class `ConfigWizard`
+
+The settings questions without texts, shared by the console and the button menu: steps (driver → resolution →
+rotation → scale → backlight → mode → zoom → aspect → border → finish) working on a copy of the settings.
+`start()`, `optionCount()`, `currentOption()`, `choose()`, `keep()`, `chooseBorder()`, `back()`, `stop()`;
+`apply()` applies the settings and optionally saves them.
+
+## `src/menu/ButtonMenu.h / .cpp` – class `ButtonMenu`
+
+Settings menu on HDMI with the buttons UP, DOWN, OK; compiled only with `VLCD_BUTTONS 1`. `poll()` (core 0) debounces
+the buttons (20 ms), recognises a 1 s hold of OK and repeats UP/DOWN; `draw()` draws the question, the list (double
+size when it fits, scrolled when longer than 8 rows) and the summary; `apply()` shows the result. Closes after a
+minute without buttons and when the console wizard starts; opening it aborts the console wizard.
 
 ## `src/test/`
 
@@ -132,27 +152,26 @@ on a copy of the settings; `wizardApply()` applies and optionally saves.
 
 Every text printed on the console or drawn on the screen is a `TXT_…` macro, so `printf` format
 checks and string-literal joining still work. The language is chosen at build time by
-`custom_language` in `platformio.ini` (`PL` default, `EN`, `DE`, `FR`, `ES`, `CS`, `RU`).
+`VLCD_LANGUAGE` in `include/Config.h` (`VLCD_LANG_PL`, `_EN`, `_DE`, `_FR`, `_ES`, `_CS`, `_RU`).
 
 | File | Contents |
 |---|---|
-| `Lang.h` | the only header the code includes; picks `lang_xx.h` for `VLCD_LANG_XX` (one `#elif` per language), otherwise `lang_pl.h`; `#error` for an unknown language |
-| `lang_pl.h` | Polish texts (default) |
+| `Lang.h` | the only header the code includes; numbers the languages (`VLCD_LANG_XX`) and picks `lang_xx.h` for `VLCD_LANGUAGE` (one `#elif` per language); `#error` for an unknown language |
+| `lang_pl.h` | Polish texts |
 | `lang_en.h` | English texts |
 | `lang_de.h`, `lang_fr.h`, `lang_es.h`, `lang_cs.h` | German, French, Spanish, Czech texts (ASCII, no diacritics) |
 | `lang_ru.h` | Russian texts: console in Cyrillic (UTF-8), screen texts transliterated |
 
 Groups of names: `TXT_MAIN_*`, `TXT_VLCD_*`, `TXT_CAPTURE_*` … (start-up and module messages),
 `TXT_HELP`, `TXT_CFG_*` (`show`), `TXT_WIZ_*` (`config` wizard), `TXT_CMD_*` (command replies),
-`TXT_STATUS_*`, `TXT_TEST_*` / `TXT_DEMO_*` (`[test]` log), `TXT_SPLASH_*` (HDMI boot screen),
+`TXT_STATUS_*`, `TXT_TEST_*` / `TXT_DEMO_*` (`[test]` log), `TXT_SPLASH_*` (HDMI boot screen), `TXT_MENU_*` (button menu),
 `TXT_LCD_*` (demo texts drawn on the LCD). Screen texts may use only the 5×7 font characters;
-console texts ASCII (Russian: UTF-8 Cyrillic; `TestLog` and the wire-check line have larger buffers for it). Adding a language: copy `lang_en.h` to `lang_xx.h`, translate, add one
-`#elif` line in `Lang.h`, set `custom_language = XX`.
+console texts ASCII (Russian: UTF-8 Cyrillic; `TestLog` and the wire-check line have larger buffers for it). Adding a language: copy `lang_en.h` to `lang_xx.h`, translate, add its number
+and one `#elif` line in `Lang.h`, set `VLCD_LANGUAGE` to `VLCD_LANG_XX`.
 
 ## Other files
 
 | File | Contents |
 |---|---|
-| `platformio.ini` | board, arduino-pico core, `f_cpu = 150 MHz` (library requirement), LittleFS 64 KB, `custom_language` (PL/EN/DE/FR/ES/CS/RU), library dependency, pioasm and lang scripts |
+| `platformio.ini` | board, arduino-pico core, `f_cpu = 150 MHz` (library requirement), LittleFS 64 KB, library dependency, pioasm script |
 | `tools/pioasm.py` | pre-build script: regenerates `*.pio.h` from `*.pio` when changed |
-| `tools/lang.py` | pre-build script: reads `custom_language`, checks that `src/lang/lang_xx.h` exists, adds the defines `VLCD_LANG_SET` and `VLCD_LANG_XX` |

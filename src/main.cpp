@@ -6,42 +6,35 @@
 
 #include <Arduino.h>
 
+#include "Config.h"
+#include "PinCheck.h"
 #include "Settings.h"
 #include "VirtualLcd.h"
 #include "console/SerialConsole.h"
 #include "hdmi/HdmiOutput.h"
 #include "lang/Lang.h"
+#if VLCD_BUTTONS
+#include "menu/ButtonMenu.h"
+#endif
 
-// Emulator input pins (Feather: A0-A3, D24).
-// Piny wejsciowe emulatora (Feather: A0-A3, D24).
-// Polaczenie z mikrokontrolerem, na ktorym dziala program z LCD (+ wspolna masa).
-// MOSI, D/C, SCK, CS musza byc kolejnymi GPIO - tak czyta je PIO. Na Featherze jedyny wolny ciag
-// czterech kolejnych pinow to A0-A3 (GPIO2/3 ida na zlacze HSTX).
+// Pins from include/Config.h (checked by PinCheck.h).
+// Piny z include/Config.h (sprawdza je PinCheck.h).
 static constexpr SpiPins kPins = {
-    .mosi = 26,  // A0
-    .dc = 27,    // A1
-    .sck = 28,   // A2
-    .cs = 29,    // A3
-    .rst = 24,   // D24
+    .mosi = Config::kPinMosi,
+    .dc = Config::kPinDc,
+    .sck = Config::kPinSck,
+    .cs = Config::kPinCs,
+    .rst = Config::kPinRst,
 };
 
-// Display LED pin, odd GPIO.
-// Pin LED wyswietlacza, nieparzysty GPIO.
-// Pin LED (podswietlenie) wyswietlacza - musi byc nieparzystym GPIO (kanal B licznika PWM).
-static constexpr int kBacklightPin = 25;  // D25
-
-// Self-test sender pins (SPI1).
-// Piny nadajnika autotestu (SPI1).
-// Nadajnik testow (test petli i demo, sprzetowe SPI1). Polaczyc przewodami z pinami powyzej:
-// D10->A2 (SCK), D11->A0 (MOSI), D9->A1 (D/C), D6->A3 (CS), D5->D24 (RST).
-// Mikrokontroler z programem musi byc wtedy odlaczony. Testy uruchamia sie z konsoli USB.
-// GPIO10/11 sa tez na zlaczu HSTX - jesli adapter DVI ich uzywa, przeniesc na SPI0 (SCK 22, MOSI 23).
+// Self-test sender pins.
+// Piny nadajnika autotestu.
 static constexpr LoopbackPins kLoopbackPins = {
-    .sck = 10,
-    .mosi = 11,
-    .dc = 9,
-    .cs = 6,
-    .rst = 5,
+    .sck = Config::kTestSck,
+    .mosi = Config::kTestMosi,
+    .dc = Config::kTestDc,
+    .cs = Config::kTestCs,
+    .rst = Config::kTestRst,
 };
 
 // The emulator.
@@ -50,6 +43,11 @@ static VirtualLcd s_lcd;
 // USB console.
 // Konsola USB.
 static SerialConsole s_console;
+#if VLCD_BUTTONS
+// Settings menu on buttons (Config.h: VLCD_BUTTONS).
+// Menu ustawien na przyciskach (Config.h: VLCD_BUTTONS).
+static ButtonMenu s_menu;
+#endif
 // Current LCD settings (loaded from flash).
 // Biezace ustawienia LCD (wczytane z flasha).
 static LcdSettings s_lcdSettings;
@@ -78,7 +76,7 @@ void setup() {
     config.pins = kPins;
     config.driver = s_lcdSettings.driver;
     config.resolution = s_lcdSettings.resolution;
-    config.backlightPin = kBacklightPin;
+    config.backlightPin = Config::kPinBacklight;
     config.ignoreBacklight = s_lcdSettings.ignoreBacklight;
     config.loopbackPins = kLoopbackPins;
     if (!s_lcd.beginCore0(config)) Serial.println(TXT_MAIN_VLCD_FAILED);
@@ -105,19 +103,28 @@ void setup() {
         [](void*) {
             HdmiOutput::poll();
             s_console.poll();
+#if VLCD_BUTTONS
+            s_menu.poll();
+#endif
         },
         nullptr);
     SerialConsole::printConfig(s_lcdSettings, s_hdmiSettings);
+#if VLCD_BUTTONS
+    s_menu.begin(s_lcd, s_console, s_lcdSettings, s_hdmiSettings);
+#endif
     s_console.begin(s_lcd, s_lcdSettings, s_hdmiSettings);
     s_core0Ready = true;
 }
 
-// Core 0 loop: emulator tasks, HDMI geometry, console.
-// Petla rdzenia 0: zadania emulatora, geometria HDMI, konsola.
+// Core 0 loop: emulator tasks, HDMI geometry, console, button menu.
+// Petla rdzenia 0: zadania emulatora, geometria HDMI, konsola, menu na przyciskach.
 void loop() {
     s_lcd.loopCore0();
     HdmiOutput::poll();
     s_console.poll();
+#if VLCD_BUTTONS
+    s_menu.poll();
+#endif
 }
 
 // Core 1 start: waits for core 0, then starts SPI capture.

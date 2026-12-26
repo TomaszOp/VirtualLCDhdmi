@@ -1,7 +1,7 @@
 #pragma once
 
-// lang_pl.h - Polish texts (default).
-// lang_pl.h - teksty po polsku (domyslne).
+// lang_pl.h - Polish texts.
+// lang_pl.h - teksty po polsku.
 // Include only through lang/Lang.h. Every language file must define the same TXT_ names.
 // Dolaczac tylko przez lang/Lang.h. Kazdy plik jezykowy musi definiowac te same nazwy TXT_.
 
@@ -91,6 +91,50 @@
 #define TXT_SPLASH_WAITING "CZEKAM NA SYGNAL"
 #define TXT_SPLASH_PINS "MOSI-A0 DC-A1 SCK-A2 CS-A3 RST-D24 LED-D25"
 #define TXT_SPLASH_NOT_SAVED "BRAK ZAPISANYCH USTAWIEN - WPISZ CONFIG"
+
+// ---- menu na przyciskach (font 5x7: A-Z 0-9 spacja : - . ! /; pytania, zapis: do 26 znakow, reszta do 52) ----
+#define TXT_MENU_TITLE "USTAWIENIA"
+#define TXT_MENU_SUMMARY "PODSUMOWANIE"
+#define TXT_MENU_DRIVER "STEROWNIK LCD"
+#define TXT_MENU_RESOLUTION "ROZDZIELCZOSC"
+#define TXT_MENU_ROTATION "OBROT OBRAZU"
+#define TXT_MENU_SCALE "SKALA"
+#define TXT_MENU_BACKLIGHT "PODSWIETLENIE - PIN LED"
+#define TXT_MENU_MODE "TRYB HDMI - PO RESTARCIE"
+#define TXT_MENU_ZOOM "POWIEKSZENIE 1.33"
+#define TXT_MENU_ASPECT "KOREKTA 16:9"
+#define TXT_MENU_BORDER "KOLOR RAMKI"
+#define TXT_MENU_FINISH "ZAPISAC"
+#define TXT_MENU_NOW " - TERAZ"
+#define TXT_MENU_ROUND " OKRAGLY"
+#define TXT_MENU_SCALE_FIT "DOPASUJ DO EKRANU"
+#define TXT_MENU_LED_IGNORE "POMIJAJ - 100"
+#define TXT_MENU_LED_MEASURE "MIERZ PIN LED"
+#define TXT_MENU_ZOOM_NO "BEZ POWIEKSZENIA"
+#define TXT_MENU_ZOOM_YES "X1.33"
+#define TXT_MENU_ASPECT_NO "BEZ KOREKTY"
+#define TXT_MENU_ASPECT_YES "OBRAZ WEZSZY 3/4"
+#define TXT_MENU_BORDER_BLACK "CZARNA"
+#define TXT_MENU_BORDER_DARK_GRAY "CIEMNOSZARA"
+#define TXT_MENU_BORDER_GRAY "SZARA"
+#define TXT_MENU_BORDER_WHITE "BIALA"
+#define TXT_MENU_BORDER_NAVY "GRANATOWA"
+#define TXT_MENU_BORDER_CUSTOM "WLASNY %06lX"
+#define TXT_MENU_BORDER_LINE "RAMKA: %06lX"
+#define TXT_MENU_SAVE_APPLY "ZAPISZ I ZASTOSUJ"
+#define TXT_MENU_APPLY_ONLY "TYLKO ZASTOSUJ"
+#define TXT_MENU_CANCEL "ANULUJ"
+#define TXT_MENU_HINT "GORA/DOL: WYBOR   OK: DALEJ   OK 1 S: WSTECZ"
+#define TXT_MENU_HINT_FIRST "GORA/DOL: WYBOR   OK: DALEJ   OK 1 S: WYJSCIE"
+#define TXT_MENU_OPEN_HINT "PRZYTRZYMAJ OK 1 S - USTAWIENIA"
+#define TXT_MENU_SAVED "ZAPISANO"
+#define TXT_MENU_APPLIED "ZASTOSOWANO"
+#define TXT_MENU_CANCELLED "BEZ ZMIAN"
+#define TXT_MENU_SAVE_ERROR "BLAD ZAPISU!"
+#define TXT_MENU_DRIVER_ERROR "BLAD ZMIANY STEROWNIKA"
+#define TXT_MENU_ZOOM_SKIPPED "POWIEKSZENIE SIE NIE MIESCI - POMINIETE"
+#define TXT_MENU_MODE_AFTER_REBOOT "NOWY TRYB HDMI PO RESTARCIE"
+#define TXT_MENU_MODE_NEEDS_SAVE "TRYB HDMI ZMIENI SIE PO ZAPISIE I RESTARCIE"
 
 // ---- kreator config ----
 #define TXT_WIZ_START "Konfiguracja - wpisz numer i Enter. Sam Enter = bez zmian, \"q\" = przerwij."
