@@ -5,7 +5,12 @@
 Numery wersji według [SemVer](https://semver.org/lang/pl/): `GŁÓWNA.FUNKCJE.POPRAWKI`. Bieżący numer jest
 w pliku [`include/Version.h`](include/Version.h).
 
-## 1.0.0 – przed wydaniem
+## 1.0.1 – 2026-12-26
+
+- Adres repozytorium na dole ekranu startowego, taki sam w każdym języku (`VLCD_REPO_URL` w `include/Version.h`).
+- Ekran startowy i menu na przyciskach przesunięte o 20 pikseli w górę, żeby zmieścić adres.
+
+## 1.0.0 – 2026-12-26
 
 Pierwsza wersja z numerem.
 

@@ -27,11 +27,12 @@ a w przestrzeni `Config` piny: `kButton…`, `kPin…` (wejścia emulatora, LED)
 `PinCheck.h` (dołączany w `main.cpp`) sprawdza je przez `static_assert`: kolejne piny SPI, nieparzysty pin LED,
 piny przycisków istniejące, wolne i różne.
 
-## `include/Version.h` – numer wersji
+## `include/Version.h` – numer wersji, adres repozytorium
 
 `VLCD_VERSION` (SemVer, tylko cyfry i kropki) – jedyne miejsce z numerem. `SerialConsole` pokazuje go na ekranie
 startowym, w powitaniu i w `status`. Zmienia się go przy wydaniu razem z
 [CHANGELOG.PL.md](../CHANGELOG.PL.md) i [CHANGELOG.md](../CHANGELOG.md).
+`VLCD_REPO_URL` – adres repozytorium na dole ekranu startowego, taki sam w każdym języku.
 
 ## `src/main.cpp`
 
@@ -118,7 +119,7 @@ HDMI przez Adafruit DVI HSTX w trybie `DVHSTXScanline` – bez bufora ramki 640�
 | `setRotation/setScale/setBorder/setZoom/setAspect` | ustawienia widoku, stosowane przez `poll()`; `setZoom` = powiększenie 1,33 (obraz ×4/3 w obu osiach, pomijane, gdy się nie mieści); `setAspect` = korekta 16:9 (obraz ×3/4 w poziomie). Niecałkowite współczynniki: najbliższy sąsiad z krokiem 16.16 (`xStep`/`yStep`) |
 | `poll()` | rdzeń 0: po zmianie sterownika/panelu/ustawień/wł. ekranu/inwersji przelicza `Geometry` (wskaźnik początku, kroki X/Y dla obrotu, skala, przesunięcia) w nieaktywnej kopii i podmienia wskaźnik; kończy ekran startowy przy pierwszych bajtach SPI |
 | `splashTextInverse/splashFill/setMenu` | menu na przyciskach w tej samej bitmapie: podświetlony wiersz, pasek przewijania, pokazanie menu (dane SPI go nie zdejmują) |
-| `splashClear/splashText/setWaiting/waiting` | ekran startowy „CZEKAM NA SYGNAL”: bitmapa 1-bit 320×120 pokazywana 2×, tekst fontem 5×7 |
+| `splashClear/splashText/setWaiting/waiting` | ekran startowy „CZEKAM NA SYGNAL”: bitmapa 1-bit 320×140 pokazywana 2×, tekst fontem 5×7 |
 | `width/height/frameCount/activeScale/activeZoom/takeMaxLineUs` | informacje dla `status` |
 | `drawLine` (wewnętrzna, RAM, przerwanie) | składa jedną linię wyjścia: ramka, piksele czytane wzdłuż obróconego wiersza ze skalą całkowitą (zapis 32-bit), XOR dla inwersji; przy skali ≥ 2 powtarza zapamiętaną linię; mierzy czas SysTickiem |
 

@@ -27,10 +27,11 @@ the namespace `Config` the pins: `kButton…`, `kPin…` (emulator inputs, LED),
 `PinCheck.h` (included by `main.cpp`) checks them with `static_assert`: consecutive SPI pins, odd LED pin, button
 pins that exist, are free and different.
 
-## `include/Version.h` – version number
+## `include/Version.h` – version number, repository address
 
 `VLCD_VERSION` (SemVer, digits and dots only) – the only place with the number. `SerialConsole` shows it on the
 boot screen, in the greeting and in `status`. Change it for a release together with [CHANGELOG.md](../CHANGELOG.md).
+`VLCD_REPO_URL` – repository address at the bottom of the boot screen, the same in every language.
 
 ## `src/main.cpp`
 
@@ -117,7 +118,7 @@ HDMI through Adafruit DVI HSTX in `DVHSTXScanline` mode – no 640×480 frame bu
 | `setRotation/setScale/setBorder/setZoom/setAspect` | view settings, applied by `poll()`; `setZoom` = zoom 1.33 (image ×4/3 in both axes, skipped when it does not fit); `setAspect` = 16:9 correction (image ×3/4 horizontally). Non-integer factors use nearest neighbour with a 16.16 step (`xStep`/`yStep`) |
 | `poll()` | core 0: on controller/panel/settings/display-on/inversion change recomputes the `Geometry` (start pointer, X/Y steps for rotation, scale, offsets) into the inactive copy and swaps the pointer; ends the boot screen on the first SPI bytes |
 | `splashTextInverse/splashFill/setMenu` | button menu in the same bitmap: highlighted row, scroll bar, showing the menu (SPI data does not hide it) |
-| `splashClear/splashText/setWaiting/waiting` | boot screen "CZEKAM NA SYGNAL" / "WAITING FOR SIGNAL": 1-bit 320×120 bitmap shown 2×, Font5x7 text |
+| `splashClear/splashText/setWaiting/waiting` | boot screen "CZEKAM NA SYGNAL" / "WAITING FOR SIGNAL": 1-bit 320×140 bitmap shown 2×, Font5x7 text |
 | `width/height/frameCount/activeScale/activeZoom/takeMaxLineUs` | information for `status` |
 | `drawLine` (internal, RAM, interrupt) | builds one output line: border, pixels read along the rotated row with integer scaling (32-bit writes), XOR for inversion; repeats the cached line when scale ≥ 2; measures the time with SysTick |
 

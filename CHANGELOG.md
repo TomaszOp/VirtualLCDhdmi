@@ -5,7 +5,12 @@
 Version numbers follow [SemVer](https://semver.org/): `MAJOR.MINOR.PATCH`. The current number is in
 [`include/Version.h`](include/Version.h).
 
-## 1.0.0 – unreleased
+## 1.0.1 – 2026-12-26
+
+- Repository address at the bottom of the boot screen, the same in every language (`VLCD_REPO_URL` in `include/Version.h`).
+- Boot screen and button menu moved up by 20 pixels to make room for the address.
+
+## 1.0.0 – 2026-12-26
 
 First numbered version.
 

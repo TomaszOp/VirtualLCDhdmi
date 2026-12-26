@@ -108,8 +108,8 @@ uint32_t s_zoomLimitCycles = 27u * 240u;
 // Najdluzszy czas linii w taktach procesora.
 volatile uint32_t s_maxLineCycles = 0;
 
-// Ekran startowy: bitmapa 1 bit/piksel 320x120, kolor na kazdy wiersz bitmapy, na wyjsciu 2x.
-constexpr uint32_t kSplashW = 320, kSplashH = 120;
+// Ekran startowy: bitmapa 1 bit/piksel 320x140, kolor na kazdy wiersz bitmapy, na wyjsciu 2x.
+constexpr uint32_t kSplashW = 320, kSplashH = 140;
 uint32_t s_splash[kSplashH][kSplashW / 32];
 uint16_t s_splashColor[kSplashH];
 volatile bool s_waiting = false;

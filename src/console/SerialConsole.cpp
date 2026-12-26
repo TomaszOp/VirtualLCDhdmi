@@ -125,6 +125,9 @@ void SerialConsole::buildSplash(const LcdSettings& lcd, const HdmiSettings& hdmi
         snprintf(buf + len, sizeof(buf) - len, TXT_SPLASH_PIN_LED, Config::kPinBacklight);
     HdmiOutput::splashText(10, buf, 0x8410, 1, true);
     if (!saved) HdmiOutput::splashText(11, TXT_SPLASH_NOT_SAVED, 0xFB00, 1, true);
+    // Row 12 stays empty: the repository address is set apart from the settings.
+    // Wiersz 12 zostaje pusty: adres repozytorium jest odsuniety od ustawien.
+    HdmiOutput::splashText(13, VLCD_REPO_URL, 0x8410, 1, true);
 }
 
 void SerialConsole::rebuildSplash(const LcdSettings& lcd, const HdmiSettings& hdmi) {

@@ -46,7 +46,7 @@ public:
     // Clears the boot screen bitmap.
     // Czysci bitmape ekranu startowego.
     // Ekran startowy "czekam na sygnal": tekst (font 5x7, tylko wielkie litery, cyfry i : - . ! /) w bitmapie
-    // 320x120 pokazywanej w skali 2x. Wiersz tekstu = 10 px bitmapy (12 wierszy), size 1..2.
+    // 320x140 pokazywanej w skali 2x. Wiersz tekstu = 10 px bitmapy (14 wierszy), size 1..2.
     // Znika sam przy pierwszych bajtach SPI (albo setWaiting(false), np. obraz testowy).
     static void splashClear();
     // Writes a text row into the boot screen bitmap.

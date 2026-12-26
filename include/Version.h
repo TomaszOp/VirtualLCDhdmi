@@ -14,4 +14,10 @@
 //
 // Digits and dots only: the number is also drawn with the boot screen font.
 // Tylko cyfry i kropki: numer jest tez rysowany fontem ekranu startowego.
-#define VLCD_VERSION "1.0.0"
+#define VLCD_VERSION "1.0.1"
+
+// Repository address, shown at the bottom of the boot screen in every language (the font has only capital
+// letters, GitHub ignores the letter case). Up to 52 characters: A-Z, 0-9 and : - . ! /
+// Adres repozytorium, widoczny na dole ekranu startowego w kazdym jezyku (font ma tylko wielkie litery,
+// GitHub nie rozroznia ich wielkosci). Najwyzej 52 znaki: A-Z, 0-9 oraz : - . ! /
+#define VLCD_REPO_URL "github.com/TomaszOp/VirtualLCDhdmi"

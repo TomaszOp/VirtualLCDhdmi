@@ -27,8 +27,8 @@ constexpr uint32_t kRepeatMs = 150;         // ... kolejne / ... next ones
 constexpr uint32_t kCloseMs = 60000;        // bez przyciskow / without buttons
 constexpr uint32_t kMessageMs = 5000;
 
-// Bitmap 320x120: 12 text rows, 52 characters in size 1, 26 in size 2 (with the margin).
-// Bitmapa 320x120: 12 wierszy tekstu, 52 znaki w rozmiarze 1, 26 w rozmiarze 2 (z marginesem).
+// Bitmap 320x140: 14 text rows (the menu uses 12), 52 characters in size 1, 26 in size 2 (with the margin).
+// Bitmapa 320x140: 14 wierszy tekstu (menu uzywa 12), 52 znaki w rozmiarze 1, 26 w rozmiarze 2 (z marginesem).
 constexpr size_t kChars1 = 52;
 constexpr size_t kChars2 = 25;  // 26. znak zajalby miejsce paska przewijania / the 26th would hit the scroll bar
 constexpr uint8_t kListRow = 3, kListRows = 8;
