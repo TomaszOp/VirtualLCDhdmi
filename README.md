@@ -119,18 +119,21 @@ appears as the `RP2350` drive; then run `pio run -t upload` again (or copy
 `board_build.f_cpu = 150000000L` – required by the Adafruit DVI HSTX library, which itself
 switches the clock to 240 MHz.
 
-**Language.** Console messages and on-screen texts (boot screen, demo) are available in Polish
-and English. Choose the language in `platformio.ini` and rebuild:
+**Language.** Console messages and on-screen texts (boot screen, demo) are available in Polish,
+English, German, French, Spanish, Czech and Russian. Choose the language in `platformio.ini` and rebuild:
 
 ```ini
-custom_language = EN    ; PL (default) or EN
+custom_language = EN    ; PL (default), EN, DE, FR, ES, CS or RU
 ```
 
-All texts are in `src/lang/` – one file per language (`lang_pl.h`, `lang_en.h`).
+All texts are in `src/lang/` – one file per language (`lang_pl.h`, `lang_en.h`, `lang_de.h`,
+`lang_fr.h`, `lang_es.h`, `lang_cs.h`, `lang_ru.h`).
 To add a language, copy `lang_en.h` to `lang_xx.h`, translate the texts (keep every `TXT_` name
 and the `%` placeholders in the same order), add one `#elif` line in `src/lang/Lang.h` and set
 `custom_language = XX`. On-screen texts may use only A–Z, 0–9, space and `: - . ! /` (5×7 font);
-console texts only ASCII.
+therefore national letters are written without diacritics and Russian screen texts are
+transliterated (e.g. `ZHDU SIGNAL`). Console texts are plain ASCII without diacritics, except
+Russian, which uses Cyrillic in UTF-8 (shown correctly by `pio device monitor`).
 
 ### Configuration
 
@@ -233,7 +236,7 @@ src/
   Settings.*               settings in LittleFS (/lcd.bin, /hdmi.bin)
   Backlight.*              duty-cycle measurement of the LED pin (PWM counter)
   test/                    loopback test, demo, SPI master imitating LCD libraries
-  lang/                    texts in each language (Lang.h selects lang_pl.h / lang_en.h)
+  lang/                    texts in each language (Lang.h selects lang_xx.h)
 tools/pioasm.py            generates *.pio.h before the build
 tools/lang.py              turns custom_language from platformio.ini into a define
 ```
@@ -352,17 +355,21 @@ puść BOOT – płytka pojawi się jako dysk `RP2350`; potem ponownie `pio run 
 przestawia zegar na 240 MHz.
 
 **Wersja językowa.** Komunikaty konsoli i napisy na ekranie (ekran startowy, demo) są dostępne
-po polsku i po angielsku. Język wybiera się w `platformio.ini`, potem trzeba skompilować ponownie:
+po polsku, angielsku, niemiecku, francusku, hiszpańsku, czesku i rosyjsku. Język wybiera się
+w `platformio.ini`, potem trzeba skompilować ponownie:
 
 ```ini
-custom_language = PL    ; PL (domyślnie) albo EN
+custom_language = PL    ; PL (domyślnie), EN, DE, FR, ES, CS albo RU
 ```
 
-Wszystkie teksty są w `src/lang/` – jeden plik na język (`lang_pl.h`, `lang_en.h`).
+Wszystkie teksty są w `src/lang/` – jeden plik na język (`lang_pl.h`, `lang_en.h`, `lang_de.h`,
+`lang_fr.h`, `lang_es.h`, `lang_cs.h`, `lang_ru.h`).
 Nowy język: skopiuj `lang_en.h` do `lang_xx.h`, przetłumacz teksty (zostaw wszystkie nazwy `TXT_`
 i znaczniki `%` w tej samej kolejności), dopisz jedną linię `#elif` w `src/lang/Lang.h` i ustaw
 `custom_language = XX`. Napisy ekranowe mogą używać tylko A–Z, 0–9, spacji i `: - . ! /` (font 5×7),
-teksty konsoli tylko ASCII (bez polskich znaków).
+dlatego litery narodowe są pisane bez znaków diakrytycznych, a rosyjskie napisy ekranowe
+w transliteracji (np. `ZHDU SIGNAL`). Teksty konsoli są w ASCII bez znaków diakrytycznych,
+oprócz rosyjskiego, który używa cyrylicy w UTF-8 (`pio device monitor` pokazuje ją poprawnie).
 
 ### Konfiguracja
 
@@ -463,7 +470,7 @@ src/
   Settings.*               ustawienia w LittleFS (/lcd.bin, /hdmi.bin)
   Backlight.*              pomiar wypełnienia pinu LED (licznik PWM)
   test/                    test pętli, demo, nadajnik SPI udający biblioteki LCD
-  lang/                    teksty w każdym języku (Lang.h wybiera lang_pl.h / lang_en.h)
+  lang/                    teksty w każdym języku (Lang.h wybiera lang_xx.h)
 tools/pioasm.py            generuje *.pio.h przed kompilacją
 tools/lang.py              zamienia custom_language z platformio.ini na define
 ```

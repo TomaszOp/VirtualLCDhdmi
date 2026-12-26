@@ -136,26 +136,28 @@ on a copy of the settings; `wizardApply()` applies and optionally saves.
 
 Every text printed on the console or drawn on the screen is a `TXT_…` macro, so `printf` format
 checks and string-literal joining still work. The language is chosen at build time by
-`custom_language` in `platformio.ini` (`PL` default, `EN`).
+`custom_language` in `platformio.ini` (`PL` default, `EN`, `DE`, `FR`, `ES`, `CS`, `RU`).
 
 | File | Contents |
 |---|---|
-| `Lang.h` | the only header the code includes; picks `lang_en.h` for `VLCD_LANG_EN`, otherwise `lang_pl.h`; `#error` for an unknown language |
+| `Lang.h` | the only header the code includes; picks `lang_xx.h` for `VLCD_LANG_XX` (one `#elif` per language), otherwise `lang_pl.h`; `#error` for an unknown language |
 | `lang_pl.h` | Polish texts (default) |
 | `lang_en.h` | English texts |
+| `lang_de.h`, `lang_fr.h`, `lang_es.h`, `lang_cs.h` | German, French, Spanish, Czech texts (ASCII, no diacritics) |
+| `lang_ru.h` | Russian texts: console in Cyrillic (UTF-8), screen texts transliterated |
 
 Groups of names: `TXT_MAIN_*`, `TXT_VLCD_*`, `TXT_CAPTURE_*` … (start-up and module messages),
 `TXT_HELP`, `TXT_CFG_*` (`show`), `TXT_WIZ_*` (`config` wizard), `TXT_CMD_*` (command replies),
 `TXT_STATUS_*`, `TXT_TEST_*` / `TXT_DEMO_*` (`[test]` log), `TXT_SPLASH_*` (HDMI boot screen),
 `TXT_LCD_*` (demo texts drawn on the LCD). Screen texts may use only the 5×7 font characters;
-console texts only ASCII. Adding a language: copy `lang_en.h` to `lang_xx.h`, translate, add one
+console texts ASCII (Russian: UTF-8 Cyrillic; `TestLog` and the wire-check line have larger buffers for it). Adding a language: copy `lang_en.h` to `lang_xx.h`, translate, add one
 `#elif` line in `Lang.h`, set `custom_language = XX`.
 
 ### Other files
 
 | File | Contents |
 |---|---|
-| `platformio.ini` | board, arduino-pico core, `f_cpu = 150 MHz` (library requirement), LittleFS 64 KB, `custom_language` (PL/EN), library dependency, pioasm and lang scripts |
+| `platformio.ini` | board, arduino-pico core, `f_cpu = 150 MHz` (library requirement), LittleFS 64 KB, `custom_language` (PL/EN/DE/FR/ES/CS/RU), library dependency, pioasm and lang scripts |
 | `tools/pioasm.py` | pre-build script: regenerates `*.pio.h` from `*.pio` when changed |
 | `tools/lang.py` | pre-build script: reads `custom_language`, checks that `src/lang/lang_xx.h` exists, adds the defines `VLCD_LANG_SET` and `VLCD_LANG_XX` |
 | `doc/projektHdmi.md` | design notes and plan (Polish) |
@@ -294,13 +296,15 @@ kopii ustawień; `wizardApply()` stosuje je i opcjonalnie zapisuje.
 
 Każdy tekst wypisywany w konsoli albo rysowany na ekranie to makro `TXT_…`, dzięki czemu nadal
 działa sprawdzanie formatu `printf` i sklejanie literałów. Język wybiera się przy kompilacji
-parametrem `custom_language` w `platformio.ini` (`PL` domyślnie, `EN`).
+parametrem `custom_language` w `platformio.ini` (`PL` domyślnie, `EN`, `DE`, `FR`, `ES`, `CS`, `RU`).
 
 | Plik | Zawartość |
 |---|---|
-| `Lang.h` | jedyny nagłówek dołączany przez kod; wybiera `lang_en.h` przy `VLCD_LANG_EN`, w przeciwnym razie `lang_pl.h`; `#error` dla nieznanego języka |
+| `Lang.h` | jedyny nagłówek dołączany przez kod; wybiera `lang_xx.h` przy `VLCD_LANG_XX` (jedna linia `#elif` na język), w przeciwnym razie `lang_pl.h`; `#error` dla nieznanego języka |
 | `lang_pl.h` | teksty po polsku (domyślne) |
 | `lang_en.h` | teksty po angielsku |
+| `lang_de.h`, `lang_fr.h`, `lang_es.h`, `lang_cs.h` | teksty po niemiecku, francusku, hiszpańsku, czesku (ASCII, bez znaków diakrytycznych) |
+| `lang_ru.h` | teksty po rosyjsku: konsola cyrylicą (UTF-8), napisy ekranowe w transliteracji |
 
 Grupy nazw: `TXT_MAIN_*`, `TXT_VLCD_*`, `TXT_CAPTURE_*` … (komunikaty startu i modułów),
 `TXT_HELP`, `TXT_CFG_*` (`show`), `TXT_WIZ_*` (kreator `config`), `TXT_CMD_*` (odpowiedzi komend),
@@ -313,6 +317,6 @@ tylko ASCII. Nowy język: skopiować `lang_en.h` do `lang_xx.h`, przetłumaczyć
 
 | Plik | Zawartość |
 |---|---|
-| `platformio.ini` | płytka, rdzeń arduino-pico, `f_cpu = 150 MHz` (wymóg biblioteki), LittleFS 64 KB, `custom_language` (PL/EN), zależność biblioteki, skrypty pioasm i lang |
+| `platformio.ini` | płytka, rdzeń arduino-pico, `f_cpu = 150 MHz` (wymóg biblioteki), LittleFS 64 KB, `custom_language` (PL/EN/DE/FR/ES/CS/RU), zależność biblioteki, skrypty pioasm i lang |
 | `tools/pioasm.py` | skrypt przed kompilacją: generuje `*.pio.h` z `*.pio`, gdy się zmienił |
 | `tools/lang.py` | skrypt przed kompilacją: czyta `custom_language`, sprawdza, czy jest `src/lang/lang_xx.h`, dodaje define `VLCD_LANG_SET` i `VLCD_LANG_XX` |

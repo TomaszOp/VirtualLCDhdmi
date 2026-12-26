@@ -180,7 +180,7 @@ bool LoopbackTester::checkWires(const LoopbackPins& pins, const SpiPins& capture
                           {"DC", pins.dc, capturePins.dc},
                           {"CS", pins.cs, capturePins.cs},
                           {"RST", pins.rst, capturePins.rst}};
-    char line[160];
+    char line[224];  // zapas na teksty w UTF-8
     int n = snprintf(line, sizeof(line), TXT_TEST_WIRES);
     bool ok = true;
     for (const auto& w : wires) {

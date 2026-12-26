@@ -26,7 +26,7 @@ void TestLog::end() {
 }
 
 void TestLog::log(const char* fmt, ...) {
-    char line[200];
+    char line[320];  // zapas na teksty w UTF-8 (rosyjski: 2 bajty na litere)
     va_list args;
     va_start(args, fmt);
     vsnprintf(line, sizeof(line), fmt, args);
